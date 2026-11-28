@@ -10,6 +10,7 @@ if [[ "${1:-}" == "--all-regions" ]]; then
   while IFS= read -r r; do REGIONS+=("$r"); done < <(aws ec2 describe-regions --query 'Regions[].RegionName' --output text | tr '\t' '\n')
 fi
 
+PROJECT_TAG="${PROJECT_TAG:-codyssey-b3-1}"
 TOTAL=0
 count() {  # count <label> <aws cli args...>
   local label="$1"; shift
@@ -32,6 +33,10 @@ for R in "${REGIONS[@]}"; do
   count "Key pairs"              ec2 describe-key-pairs --query 'KeyPairs[].KeyName'
   count "Load balancers"         elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerArn'
   count "RDS instances"          rds describe-db-instances --query 'DBInstances[].DBInstanceIdentifier'
+  # 이름 규칙/태그 기준 추적: Project 태그가 붙은 리소스가 하나라도 남았는지 (instance 는 terminated 후에도 태그가 잠시 보여 제외, 위 EC2 항목이 담당)
+  count "Project-tagged ($PROJECT_TAG)" ec2 describe-tags --filters "Name=key,Values=Project" "Name=value,Values=$PROJECT_TAG" \
+    "Name=resource-type,Values=vpc,subnet,internet-gateway,route-table,security-group,volume,elastic-ip,key-pair,natgateway,snapshot,network-interface" \
+    --query 'Tags[].ResourceId'
 done
 
 echo

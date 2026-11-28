@@ -14,7 +14,7 @@ AWS 서울 리전(ap-northeast-2)에 VPC → Public Subnet → Internet Gateway 
 | 3 | 트러블슈팅 보고서 | [`docs/troubleshooting.md`](docs/troubleshooting.md) |
 | 4 | 리소스 정리 체크리스트 | [`docs/cleanup-checklist.md`](docs/cleanup-checklist.md) |
 
-수행 과정 문서: [`docs/guide/00-수행-가이드.md`](docs/guide/00-수행-가이드.md) · 학습 Q&A: [`docs/qa/문제와-답변.md`](docs/qa/문제와-답변.md)
+수행 과정 문서: [`docs/guide/00-수행-가이드.md`](docs/guide/00-수행-가이드.md) · 학습 Q&A: [`docs/qa/문제와-답변.md`](docs/qa/문제와-답변.md) · 평가항목 답변서: [`docs/qa/평가항목-답변서.md`](docs/qa/평가항목-답변서.md)
 
 ## 2. 구성 요약
 
@@ -37,6 +37,11 @@ AWS 서울 리전(ap-northeast-2)에 VPC → Public Subnet → Internet Gateway 
   - (B) `GET http://<퍼블릭IP>/health` → `200 OK`, 본문 `OK`
 - **접속 정보**: `http://<퍼블릭IP>/` , `http://<퍼블릭IP>/health`
 - **검증 일시**: `<YYYY-MM-DD HH:MM KST>` (현재는 리소스 정리 완료로 접속 불가)
+- **선택 이유**: `/health` 는 상태코드(200)와 고정 본문(`OK`)을 `curl` 로 기계적으로 판정할 수 있어 재현·자동화가 쉽다.
+- **이를 위해 구성한 것**
+  1. `scripts/user-data.sh`: Nginx 설치, `location = /health { return 200 "OK\n"; }`, Ubuntu 기본 사이트 제거
+  2. 네트워크: SG 80 ← `0.0.0.0/0`, 서브넷 퍼블릭 IP 자동할당 ON, 라우트 `0.0.0.0/0 → igw`
+  3. `scripts/verify.sh <IP>`: AWS 밖에서 `/health` 의 200 + `OK` 를 판정하고 결과를 `docs/screenshots/verify-*.txt` 로 저장
 
 ```
 $ curl -i http://<퍼블릭IP>/health
@@ -65,7 +70,23 @@ OK
 | 외부 접속 검증 | §3 |
 | 리소스 정리 | `docs/cleanup-checklist.md`, `10~14-*.png` |
 
-## 5. 보너스 (수행한 경우만 남김)
+### 보안 그룹 최소화 기준 (허용/미허용)
+
+| 포트 | 허용 | 소스 | 이유 |
+|---|---|---|---|
+| 80 HTTP | ✅ | `0.0.0.0/0` | 서비스 포트, 누구나 접속 |
+| 22 SSH | ✅ | `<내IP>/32` | 운영 포트, 본인만 |
+| 443 HTTPS | ❌ | — | 인증서 없음 (HTTPS 보너스 시에만 추가) |
+| DB(3306/5432 등) | ❌ | — | DB 없음. 있어도 외부 공개 금지 |
+| 전체 포트 0-65535 | ❌ | — | 미션 금지 |
+
+## 5. 리소스 추적 기준
+
+- 이름: 모든 리소스 `Name=b3-1-*` / 태그: `Project=codyssey-b3-1` (볼륨 포함)
+- 생성 ID 는 `.b3-1-state.env` 에 기록하고 `destroy-infra.sh` 가 역순 삭제
+- 정리 결과는 [`docs/cleanup-checklist.md`](docs/cleanup-checklist.md) 에 근거와 함께 기록, `scripts/check-leftovers.sh` 로 태그 잔여 0 확인
+
+## 6. 보너스 (수행한 경우만 남김)
 
 ### 보너스 2 — Docker
 | 항목 | 값 |
@@ -83,7 +104,7 @@ OK
 | SG 추가 | 443 ← 0.0.0.0/0 |
 | 검증 | ![https](docs/screenshots/17-https-browser.png) |
 
-## 6. 재현 방법 (CLI)
+## 7. 재현 방법 (CLI)
 
 ```bash
 aws configure                      # IAM 사용자 자격증명, region ap-northeast-2
