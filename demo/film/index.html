@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>내 웹사이트를 인터넷에 올리기: B3-1 모션 그래픽</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--main:#00714d;--ink:#0c1a17;--mute:#4c625b;--line:#bfd3ca;
+--sans:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-rows:1fr auto;background:#fff;color:var(--ink);font:16px/1.5 var(--sans);word-break:keep-all}
+#screen{display:grid;place-items:center;background:#eef5f1;overflow:hidden}
+canvas{display:block;width:min(100vw,calc((100vh - 132px)*16/9));aspect-ratio:16/9;cursor:pointer}
+footer{padding:12px 24px 16px;display:grid;gap:10px}
+#track{display:flex;gap:6px}
+#track button{flex:1 1 0;min-width:0;min-height:44px;padding:0;border:0;background:none;font:600 14px/1.4 var(--sans);color:var(--mute);cursor:pointer}
+#track i{display:block;height:8px;margin-bottom:6px;border-radius:4px;background:var(--line);overflow:hidden}
+#track b{display:block;height:100%;width:0;background:var(--main)}
+#track [aria-current=true]{color:var(--ink)}
+#keys{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#keys button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:600 15px var(--sans);cursor:pointer}
+#keys button:hover{background:#eef5f1}
+#keys #play{min-width:104px;background:var(--main);border-color:var(--main);color:#fff}
+#time{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:1000px){#track button{font-size:0}footer{padding:12px}}
+:fullscreen footer{display:none}
+:fullscreen canvas{width:min(100vw,calc(100vh*16/9))}
+</style>
+</head>
+<body>
+<h1 class="sr">내 웹사이트를 인터넷에 올리기: B3-1 모션 그래픽</h1>
+<div id="screen"><canvas id="c" width="1920" height="1080" role="img" aria-label="AWS에 웹사이트를 올리고 확인한 뒤 정리하는 과정을 보여 주는 영상"></canvas></div>
+<footer>
+<nav id="track" aria-label="장면 이동"></nav>
+<div id="keys"><button id="play">재생</button><button id="prev">이전 장면</button><button id="next">다음 장면</button><button id="mute" title="나레이션은 AI 음성입니다 (M)">소리 끄기</button><button id="full">전체 화면</button><span id="time"></span></div>
+</footer>
+<p id="live" class="sr" aria-live="polite"></p>
+<script>
+const DATA={"ip":"203.0.113.10","boot":[["apt-get install -y nginx","웹 서버 설치"],["cat > /var/www/html/index.html","첫 화면 만들기"],["location = /health {","상태 확인 주소 만들기"],["nginx -t","설정 검사"],["systemctl restart nginx","새 설정으로 시작"]],"leftovers":{"EC2":0,"EBS":0,"Elastic":0,"Internet":0,"VPCs":0},"health":{"code":"200","body":"OK"}};
+/* ---------- 그리기 도구와 카메라. 화면은 시각 t만으로 정해지므로 어느 지점이든 바로 그릴 수 있다. ----------
+ * codyssey-b5-1 의 가이드 필름에서 쓰던 도구를 가져와 색만 이 과제에 맞췄다. */
+const W=1920,H=1080,cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const C={main:'#00714d',deep:'#063d2e',bg:'#eef5f1',white:'#ffffff',ink:'#0c1a17',mute:'#4c625b',line:'#bfd3ca',tint:'#cfeadd',pale:'#9fd9c2',red:'#b8173a',redT:'#fde0e5',amber:'#8a4b00',amberT:'#fdeacb',mint:'#8fe3c0'};
+const SANS='"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',MONO='"IBM Plex Mono",Menlo,Consolas,"IBM Plex Sans KR",monospace';
+const clamp=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,p)=>a+(b-a)*p;
+const ease=p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2,out=p=>1-Math.pow(1-p,4);
+const seg=(t,a,b,f=ease)=>f(clamp((t-a)/(b-a)));
+function mix(a,b,p){const h=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),x=h(a),y=h(b);return'rgb('+x.map((v,i)=>Math.round(lerp(v,y[i],p)))+')'}
+function fade(a,fn){if(a<=.003)return;ctx.save();ctx.globalAlpha*=Math.min(1,a);fn();ctx.restore()}
+function box(x,y,w,h,r,fill,stroke,lw=2,dash){w=Math.max(0,w);h=Math.max(0,h);r=Math.min(r,w/2,h/2);ctx.beginPath();if(CAM){trace(outline(x,y,w,h,r));ctx.closePath();const k=proj(x+w/2,y+h/2)[2];lw*=k;dash=dash&&dash.map(n=>n*k)}else ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.setLineDash(dash||[]);ctx.stroke();ctx.setLineDash([])}}
+function text(s,x,y,size,color=C.ink,o={}){ctx.font=(o.w||500)+' '+size+'px '+(o.mono?MONO:SANS);ctx.textAlign=o.a||'left';ctx.textBaseline=o.b||'middle';ctx.fillStyle=color;if(CAM)textOnPlane(s,x,y,o.a);else ctx.fillText(s,x,y)}
+function width(s,size,o={}){ctx.font=(o.w||500)+' '+size+'px '+(o.mono?MONO:SANS);return ctx.measureText(s).width}
+function line(x1,y1,x2,y2,color,lw=3,dash){if(CAM){[x1,y1]=proj(x1,y1);const q=proj(x2,y2);[x2,y2]=q;lw*=q[2]}ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.setLineDash(dash||[]);ctx.stroke();ctx.setLineDash([])}
+function arrow(x1,y1,x2,y2,color,lw=3,s=11){const a=Math.atan2(y2-y1,x2-x1);line(x1,y1,x2-Math.cos(a)*s*.7,y2-Math.sin(a)*s*.7,color,lw);const tip=[[x2,y2],...[.5,-.5].map(d=>[x2-Math.cos(a+d)*s*1.3,y2-Math.sin(a+d)*s*1.3])];ctx.beginPath();trace(CAM?tip.map(q=>proj(...q)):tip);ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+function check(x,y,r,p,color=C.white){if(p<=0)return;ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x-r+r*.75*clamp(p*2),y+r*.7*clamp(p*2));if(p>.5)ctx.lineTo(lerp(x-r*.25,x+r,p*2-1),lerp(y+r*.7,y-r*.7,p*2-1));ctx.strokeStyle=color;ctx.lineWidth=r*.36;ctx.lineCap=ctx.lineJoin='round';ctx.stroke();ctx.lineCap='butt'}
+
+const F=1/30;
+const fall=p=>p*p*(1.9-.9*p),snappy=p=>1-Math.pow(1-p,5);
+const pulse=(t,a,b,c)=>t<b?seg(t,a,b):1-seg(t,b,c);
+
+/* ---------- 카메라. view 안에서는 box, line, text가 원근 투영을 거친다. ---------- */
+let CAM=null,LIFT=0;
+/** px,py: 바라보는 평면 위의 점, sx,sy: 그 점이 놓일 화면 위치, rx,ry,rz: 기울기(도), d: 거리, s: 배율 */
+function view(o,fn){const k=Math.PI/180,c={d:1800,s:1,rx:0,ry:0,rz:0,...o},before=CAM;
+ CAM={...c,cx:Math.cos(c.rx*k),nx:Math.sin(c.rx*k),cy:Math.cos(c.ry*k),ny:Math.sin(c.ry*k),cz:Math.cos(c.rz*k),nz:Math.sin(c.rz*k)};
+ try{fn()}finally{CAM=before}}
+/** 평면에서 z만큼 띄워서 그린다 */
+function raise(z,fn){const before=LIFT;LIFT=before+z;try{fn()}finally{LIFT=before}}
+function proj(x,y){const c=CAM,a=(x-c.px)*c.s,b=(y-c.py)*c.s,z=LIFT*c.s,X=a*c.cz-b*c.nz,Y=a*c.nz+b*c.cz;
+ const X2=X*c.cy+z*c.ny,Z=z*c.cy-X*c.ny,f=c.d/Math.max(c.d*.15,c.d-(Y*c.nx+Z*c.cx));
+ return[c.sx+X2*f,c.sy+(Y*c.cx-Z*c.nx)*f,f*c.s]}
+/** 둥근 사각형의 테두리를 투영한 점들 */
+function outline(x,y,w,h,r){const pts=[];[[x+w-r,y+r,-90],[x+w-r,y+h-r,0],[x+r,y+h-r,90],[x+r,y+r,180]].forEach(([cx,cy,a])=>{for(let i=0;i<=5;i++){const q=(a+i*18)*Math.PI/180;pts.push(proj(cx+Math.cos(q)*r,cy+Math.sin(q)*r))}});return pts}
+function trace(pts){pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]))}
+/** 글자마다 그 자리의 기울기를 적용해 그린다. 벡터로 그리므로 확대해도 선명하다. */
+function textOnPlane(s,x,y,a){const w=ctx.measureText(s).width,x0=x-(a==='center'?w/2:a==='right'?w:0);ctx.textAlign='left';
+ [...s].reduce((head,ch)=>{const gx=x0+ctx.measureText(head).width,p=proj(gx,y);
+  if(p[0]>-200&&p[0]<W+200&&p[1]>-200&&p[1]<H+200){const u=proj(gx+1,y),v=proj(gx,y+1);ctx.save();ctx.transform(u[0]-p[0],u[1]-p[1],v[0]-p[0],v[1]-p[1],p[0],p[1]);ctx.fillText(ch,0,0);ctx.restore()}
+  return head+ch},'')}
+/** 흐린 그림자. 도형은 화면 밖에 그리고 그림자만 안으로 옮겨 온다. */
+function shadow(pts,blur,alpha){const m=ctx.getTransform().a||1,far=8000;ctx.save();ctx.shadowColor='rgba(6,40,30,'+alpha+')';ctx.shadowBlur=blur*2*m;ctx.shadowOffsetX=far;ctx.translate(-far/m,0);ctx.beginPath();trace(pts);ctx.closePath();ctx.fillStyle='#000';ctx.fill();ctx.restore()}
+/** 바닥에 남는 그림자 두 겹. 높이 뜰수록 크고 흐리고 옅어지며 빛의 반대쪽으로 밀린다. */
+function ground(x,y,w,h,r,z,H){const k=clamp(z/H),g=k*w*.05;
+ shadow(outline(x-g+k*10,y-g+k*22,w+g*2,h+g*2,r+g),lerp(3,18,k),lerp(.32,.16,k));
+ shadow(outline(x-g*2+k*26,y-g*2+k*50,w+g*4,h+g*4,r+g*2),lerp(10,40,k),lerp(.09,.2,k))}
+/** 화면 위쪽(먼 곳)을 흐리게 해 얕은 초점을 만든다. filter가 없는 브라우저에서는 넘어간다. */
+const HAZE=document.createElement('canvas');HAZE.width=W;HAZE.height=H;
+function farBlur(depth,px){const g=HAZE.getContext('2d');if(!('filter'in g)||px<.3)return;
+ g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);g.filter='blur('+px+'px)';g.drawImage(cv,0,0,W,depth,0,0,W,depth);g.filter='none';
+ g.globalCompositeOperation='destination-in';const m=g.createLinearGradient(0,0,0,depth);m.addColorStop(0,'#000');m.addColorStop(.45,'#000');m.addColorStop(1,'transparent');g.fillStyle=m;g.fillRect(0,0,W,H);ctx.drawImage(HAZE,0,0)}
+/** 곡선을 점으로 나눠 길이 비율 p까지만 그릴 수 있게 한다 */
+function curve(a,b,c,d,n=36){return Array.from({length:n+1},(_,i)=>{const t=i/n,u=1-t;return[0,1].map(k=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k])})}
+function strokePath(pts,p,color,lw,dash,offset=0){if(p<=0)return;const n=(pts.length-1)*p,i=Math.floor(n),part=pts.slice(0,i+1);if(i<pts.length-1)part.push([0,1].map(k=>lerp(pts[i][k],pts[i+1][k],n-i)));
+ ctx.beginPath();trace(part);ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash(dash||[]);ctx.lineDashOffset=offset;ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.lineCap='butt'}
+
+/* ---------- 레시피 장면 8개. ----------
+ * video-shotcraft(https://github.com/Vincentwei1021/video-shotcraft, Apache-2.0)의 레시피 문서를 참고해
+ * 이 과제의 내용과 캔버스에 맞게 새로 구현했다. 구역 제목의 괄호가 참고한 레시피 이름이다.
+ * 레시피의 시간 단위는 30fps 프레임이므로 F를 곱해 초로 바꾼다. */
+const SHADE='rgba(6,61,46,';
+function card(x,y,w,h,r,fill=C.white,stroke=C.line,lift=0){ctx.save();ctx.shadowColor=SHADE+lerp(.12,.26,lift)+')';ctx.shadowBlur=lerp(14,60,lift);ctx.shadowOffsetY=lerp(5,40,lift);box(x,y,w,h,r,fill);ctx.restore();if(stroke)box(x,y,w,h,r,null,stroke)}
+function pill(s,cx,cy,size,fill,color,o={}){const w=width(s,size,{w:600,...o})+size*1.4,h=size*1.9;box(cx-w/2,cy-h/2,w,h,h/2,fill);text(s,cx,cy+1,size,color,{a:'center',w:600,...o})}
+
+/* ---------- 소개: 썼다 지우고 고쳐 쓰는 제목 (typewriter-moves) ---------- */
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+/** 한글을 자판으로 치는 순서(초성, 중성, 종성)대로 만든 중간 모습들 */
+function keystrokes(s){return[...s].reduce(({head,all},ch)=>{const c=ch.charCodeAt(0)-0xac00,jong=c%28,forms=c<0||c>11171?[ch]:[CHO[Math.floor(c/588)],String.fromCharCode(0xac00+c-jong),...(jong?[ch]:[])];return{head:head+ch,all:[...all,...forms.map(f=>head+f)]}},{head:'',all:['']}).all}
+const PLAIN='나만 봅니다',PITCH='누구나 씁니다',DRAFT=keystrokes(PLAIN),FINAL=keystrokes(PITCH);
+// 치고, 멈춰서 깜박이고, 지운 뒤 더 빠르게 고쳐 쓴다
+const TYPE=(()=>{const a=6.2,b=a+DRAFT.length*2*F,c=b+18*F,d=c+PLAIN.length*2.4*F,e=d+FINAL.length*1.5*F;return{a,b,c,d,e}})();
+function typed(t){if(t<TYPE.b)return DRAFT[Math.floor(clamp((t-TYPE.a)/(TYPE.b-TYPE.a))*(DRAFT.length-1))];if(t<TYPE.c)return PLAIN;
+ if(t<TYPE.d)return PLAIN.slice(0,PLAIN.length-Math.floor((t-TYPE.c)/(TYPE.d-TYPE.c)*PLAIN.length));return FINAL[Math.floor(clamp((t-TYPE.d)/(TYPE.e-TYPE.d))*(FINAL.length-1))]}
+function drawHeadline(t){const p=seg(t,5.5,6,out);fade(p,()=>text('내가 만든 웹사이트를',100,430+(1-p)*40,120,C.white,{w:700}));if(t<5.9)return;
+ const s=typed(t),blink=x=>Math.floor((t-x)/(4*F))%2===0,busy=t<TYPE.b||(t>=TYPE.c&&t<TYPE.e);text(s,100,590,120,C.white,{w:700});
+ if(busy||(t<TYPE.c?blink(TYPE.b):t<TYPE.e+16*F&&blink(TYPE.e)))box(110+width(s,120,{w:700}),532,12,112,3,C.white)}
+
+/* ---------- 권한: 책상 위 카드를 하나씩 들어 보고 고른다 (element-body-moves) ---------- */
+const DESK=120,KEYS=[{name:'루트 계정',note:['모든 권한을 가짐','제한할 수 없음'],up:1.2,down:3.4},{name:'AdministratorAccess',note:['모든 서비스를 조작','키가 새면 전부 위험'],up:4,down:6.2},{name:'B3-1-MinimalEC2VPC',note:['EC2와 VPC만, 서울 리전만','인스턴스는 micro만'],up:6.8,down:99}];
+function drawKeys(t){view({px:960,py:560,sx:960,sy:560,rx:lerp(30,21,seg(t,0,11,x=>x)),d:2000},()=>{
+  fade(seg(t,.1,.6),()=>{shadow(outline(110,330,1700,430,34),30,.12);box(110,330,1700,430,34,'#dcebe4',C.line)});
+  const cards=KEYS.map((k,i)=>({...k,i,x:420+i*540,y:545,z:DESK*Math.min(seg(t,k.up,k.up+.45,out),1-fall(clamp((t-k.down)/(8*F)))),done:t>k.down+8*F})).sort((a,b)=>a.z-b.z);
+  cards.forEach(k=>fade(seg(t,.3+k.i*.1,.8+k.i*.1),()=>ground(k.x-240,k.y-140,480,280,20,k.z,DESK)));
+  cards.forEach(k=>raise(k.z,()=>fade(seg(t,.3+k.i*.1,.8+k.i*.1),()=>{const land=k.done?pulse(t,k.down+8*F,k.down+10*F,k.down+15*F):0,s=1+.05*k.z/DESK-.012*land,w=480*s,h=280*s,pick=k.i===2&&k.z>1,no=k.done;
+   box(k.x-w/2,k.y-h/2,w,h,20,no?'#f3f6f5':C.white,no?C.line:pick?C.main:C.line,pick?5:2.5);
+   text(k.name,k.x,k.y-72*s,(k.name.length>12?34:40)*s,no?C.mute:pick?C.main:C.ink,{a:'center',w:700});k.note.forEach((n,j)=>text(n,k.x,k.y+(-4+j*44)*s,29*s,C.mute,{a:'center'}));
+   if(no)fade(seg(t,k.down+.3,k.down+.5),()=>{box(k.x-95,k.y+82,190,46,23,C.redT,C.red,2);text('쓰지 않음',k.x,k.y+106,26,C.red,{a:'center',w:600})});
+   if(k.i===2)fade(seg(t,k.up+.7,k.up+1),()=>{box(k.x-95*s,k.y+82*s,190*s,46*s,23*s,C.main);text('이것만 연결',k.x,k.y+106*s,26*s,C.white,{a:'center',w:600})})})))});
+ ['NAT Gateway','ELB','RDS','S3'].forEach((n,i)=>fade(seg(t,9+i*.15,9.4+i*.15),()=>pill(n+' 거부',(960+[-360,-90,115,310][i]),878,27,C.redT,C.red)))}
+
+/* ---------- 둘러보기: 구성도 위를 낮게 날면 부품이 제자리에 내려앉는다 (graze-face-tour) ---------- */
+const FLY_H=95,FLYERS=[['user',1.2],['igw',1.9],['rt',3.3],['sg',4.2],['ec2',5.9],['ebs',6.7],['iam',7.7]];
+const FLIGHT=[[0,{px:470,py:560,rx:58,rz:-20,s:2.1}],[2.8,{px:840,py:470,rx:56,rz:-12,s:1.95}],[5.4,{px:1300,py:545,rx:54,rz:10,s:1.95}],[8,{px:1230,py:680,rx:48,rz:13,s:1.7}],[10.6,{px:960,py:570,rx:12,rz:0,s:.92}],[13,{px:960,py:570,rx:7,rz:0,s:.94}]];
+/** 지점마다 멈추지 않도록 이웃한 지점의 기울기를 이어서 지난다 */
+function flight(t){const n=FLIGHT.length-1,i=Math.max(0,FLIGHT.findIndex((k,j)=>j+1===n||t<FLIGHT[j+1][0])),k=j=>FLIGHT[Math.max(0,Math.min(n,j))],h=k(i+1)[0]-k(i)[0],u=clamp((t-k(i)[0])/h),u2=u*u,u3=u2*u;
+ const slope=(j,f)=>j===0||j===n?0:(k(j+1)[1][f]-k(j-1)[1][f])/(k(j+1)[0]-k(j-1)[0]);
+ return Object.fromEntries(Object.keys(FLIGHT[0][1]).map(f=>[f,(2*u3-3*u2+1)*k(i)[1][f]+(u3-2*u2+u)*h*slope(i,f)+(3*u2-2*u3)*k(i+1)[1][f]+(u3-u2)*h*slope(i+1,f)]))}
+function drawTour(t){ctx.fillStyle=C.deep;ctx.fillRect(0,0,W,H);
+ view({...flight(t),sx:960,sy:lerp(570,500,seg(t,8.4,10.6)),d:1500},()=>{shadow(outline(20,170,1860,790,34),40,.5);box(20,170,1860,790,34,C.bg);
+  ['region','vpc','subnet'].forEach(k=>zone(k,1));
+  // 부품이 내려앉은 뒤에 길이 이어진다
+  route('http',seg(t,8.9,9.9),C.main,6);route('out',seg(t,9.2,10.2),C.main,4,[14,11]);
+  const air=FLYERS.map(([k,land])=>({k,z:(1-fall(clamp((t-land+1.2)/1.2)))*FLY_H}));
+  air.forEach(({k,z})=>{const[x,y,w,h]=M[k];if(z>.5)ground(x,y,w,h,16,z,FLY_H)});air.forEach(({k,z})=>raise(z,()=>node(k)))});
+ farBlur(500,9*(1-seg(t,8.8,10.4)));
+ const g=ctx.createLinearGradient(0,830,0,940);g.addColorStop(0,'rgba(6,61,46,0)');g.addColorStop(1,'rgba(6,61,46,1)');ctx.fillStyle=g;ctx.fillRect(0,830,W,250)}
+
+/* ---------- 연결: 내 컴퓨터 화면이 뒤집혀 공개 주소가 된다 (integration-hub-map) ---------- */
+const FLIP=1.9,FLIP_LEN=35*F,JOIN=FLIP+FLIP_LEN+.12,PIPE=JOIN+11*F,HUB={x:960,y:500,w:600,h:360};
+const SPOTS=[[290,320,'Internet Gateway','인터넷과 만나는 문'],[290,690,'Route Table','0.0.0.0/0 → igw'],[960,862,'Public Subnet','퍼블릭 IP 자동 할당'],[1630,690,'Security Group','80은 모두, 22는 나만'],[1630,320,'EC2 · Nginx','페이지와 /health']];
+const PIPES=SPOTS.map(([x,y])=>{if(x===HUB.x)return curve([x,y-60],[x,y-80],[x,HUB.y+HUB.h/2+30],[x,HUB.y+HUB.h/2]);const d=x<HUB.x?1:-1,a=[x+d*210,y],b=[HUB.x-d*HUB.w/2,HUB.y+(y<HUB.y?-70:70)];return curve(a,[a[0]+d*90,a[1]],[b[0]-d*90,b[1]],b)});
+function browser(x,y,w,h,url,fill=C.white){box(x,y,w,h,24,fill,C.line,3);for(let i=0;i<3;i++)box(x+28+i*28,y+27,16,16,8,C.line);box(x+124,y+16,w-152,40,20,C.bg);text(url,x+148,y+37,25,C.mute,{mono:1})}
+function drawHub(t){const turn=seg(t,FLIP,FLIP+FLIP_LEN,p=>1-Math.pow(1-p,3))*180,ry=turn-7*pulse(t,FLIP-.45,FLIP-.12,FLIP+.05),{x,y,w,h}=HUB,l=x-w/2,u=y-h/2;
+ PIPES.forEach(p=>{const grow=seg(t,PIPE,PIPE+9*F,out);strokePath(p,grow,C.tint,20);strokePath(p,grow,C.main,8)});
+ fade(seg(t,PIPE+.35,PIPE+.6),()=>PIPES.forEach((p,i)=>strokePath(p,1,C.white,5,[16,74],-(t*138+i*31))));
+ view({px:x,py:y,sx:x,sy:y,ry:ry>90?ry-180:ry,d:1700,s:lerp(.94,1,seg(t,.2,.7,out))*(1+.012*Math.sin((t-PIPE)*2.4)*seg(t,PIPE+.5,PIPE+1.2))},()=>fade(seg(t,.2,.6),()=>{shadow(outline(l+10,u+30,w-20,h-10,26),34,.24);
+  if(ry>90){box(l,u,w,h,26,C.main);text('누구나 접속',x,y-52,80,C.white,{w:700,a:'center'});text('http://'+DATA.ip+'/',x,y+34,34,C.pale,{mono:1,a:'center'});fade(seg(t,PIPE+.4,PIPE+.8),()=>{box(x-150,y+82,300,56,28,C.white);text('부품 5개 연결됨',x,y+111,28,C.main,{w:600,a:'center'})})}
+  else{browser(l,u,w,h,'http://localhost');text('Hello Cloud',l+44,y-28,60,C.ink,{w:700});text('내 컴퓨터에서만 보입니다',l+44,y+44,32,C.mute)}}));
+ // 카드가 옆면을 보이는 순간에만 짧게 빛난다
+ const edge=FLIP+FLIP_LEN*(1-Math.cbrt(.5));fade(pulse(t,edge-F,edge+F,edge+4*F),()=>{const g=ctx.createRadialGradient(0,0,0,0,0,300);g.addColorStop(0,'rgba(143,227,192,.95)');g.addColorStop(1,'rgba(143,227,192,0)');ctx.save();ctx.translate(x,y);ctx.scale(.22,1);ctx.fillStyle=g;ctx.fillRect(-320,-320,640,640);ctx.restore()});
+ const pop=clamp((t-JOIN)/(10*F)),k=pop<=0?0:1+2.2*Math.pow(pop-1,3)+1.2*Math.pow(pop-1,2);
+ if(k>0)SPOTS.forEach(([sx,sy,name,role])=>fade(seg(t,JOIN,JOIN+.1),()=>{ctx.save();ctx.translate(sx,sy);ctx.scale(k,k);card(-210,-60,420,120,22);text(name,0,-19,34,C.ink,{w:700,a:'center'});text(role,0,25,26,C.mute,{a:'center'});ctx.restore()}))}
+
+/* ---------- 확인: 유리 입력창에 명령을 치면 빛이 글자에 자리를 내준다 (glass-pill-dictation-typing) ---------- */
+const PILL_POP=.6,PILL_TIME=3,ASK='curl -i http://'+DATA.ip+'/health';
+function drawPill(t,cx,cy){const p=seg(t,PILL_POP,PILL_POP+20*F,snappy),glow=1-seg(t,PILL_POP+10*F,PILL_TIME-.1),w=1400,h=128,k=lerp(1.25,1,p);
+ fade(seg(t,PILL_POP,PILL_POP+2*F,x=>x),()=>{ctx.save();ctx.translate(cx,cy);ctx.scale(k,k);
+  const sun=ctx.createRadialGradient(420,0,0,420,0,460);sun.addColorStop(0,'rgba(245,176,75,'+.6*glow+')');sun.addColorStop(1,'rgba(245,176,75,0)');ctx.save();ctx.scale(1,.42);ctx.fillStyle=sun;ctx.fillRect(-60,-470,960,940);ctx.restore();
+  ctx.save();ctx.shadowColor=SHADE+'.2)';ctx.shadowBlur=50;ctx.shadowOffsetY=20;box(-w/2,-h/2,w,h,64,'#fbfdfc');ctx.restore();
+  const g=ctx.createLinearGradient(-w/2,0,w/2,0);[[0,0],[.38,.14],[.78,.55],[1,.95]].forEach(([x,a])=>g.addColorStop(x,'rgba(247,184,92,'+a*glow+')'));box(-w/2,-h/2,w,h,64,g);box(-w/2,-h/2,w,h,64,null,mix(C.line,C.white,glow),2.5);
+  const bx=w/2-64,tone=mix(C.mute,C.white,glow);ctx.beginPath();ctx.arc(bx,0,44,0,7);ctx.fillStyle='rgba(190,105,10,'+glow+')';ctx.fill();ctx.strokeStyle=mix(C.line,'#be690a',glow);ctx.lineWidth=2.5;ctx.stroke();
+  line(bx+16,-17,bx+16,8,tone,5);arrow(bx+18,8,bx-20,8,tone,5,13);
+  const n=Math.floor(ASK.length*clamp((t-PILL_POP-.3)/(PILL_TIME-PILL_POP-.4))+1e-6),s=ASK.slice(0,n);text(s,-w/2+56,1,44,C.ink,{mono:1,w:600});if(t<PILL_TIME+.3)box(-w/2+62+width(s,44,{mono:1,w:600}),-30,5,60,2,C.main);ctx.restore()})}
+
+/* ---------- 정리: 지운 항목이 한 장씩 쌓이며 더미를 누른다 (list-stack-press) ---------- */
+const SWEPT=[['EC2 인스턴스','Stop이 아니라 Terminate','EC2'],['EBS 볼륨','인스턴스와 함께 삭제','EBS'],['Elastic IP','만들지 않았어도 0건을 기록','Elastic'],['Internet Gateway','VPC에서 떼고 나서 삭제','Internet'],['VPC','안을 모두 비운 뒤 마지막에','VPCs']];
+const CUE=i=>1.6+i*.95,FLY=22*F,LAST_CUE=CUE(SWEPT.length-1);
+function drawSweep(t){const landed=SWEPT.filter((_,i)=>t>=CUE(i)).length,press=SWEPT.reduce((s,_,i)=>s+(i&&t>CUE(i)?10*pulse(t,CUE(i),CUE(i)+4*F,CUE(i)+10*F):0),0);
+ SWEPT.forEach(([name,note,key],i)=>{const c=CUE(i),q=clamp((t-c+FLY)/FLY);if(q<=0)return;const z=1-out(q),y=236+i*136+z*620+(i<landed-1||t>=c+.01?press:0),k=1+.06*z;
+  ctx.save();ctx.translate(640,y+58);ctx.rotate((i%2?1:-1)*2.2*z*Math.PI/180);ctx.scale(k,k);card(-540,-58,1080,116,18,C.white,C.line,z);
+  // 카드가 멈춘 뒤에 확인 표시와 형광 바탕이 따라온다
+  const mark=seg(t,c+3*F,c+10*F,out),nw=width(name,38,{w:700});if(mark>0)box(-440,-39,(nw+20)*mark,46,8,C.tint);
+  box(-512,-25,50,50,25,mix(C.line,C.main,mark));check(-487,0,12,seg(t,c+.12,c+.42));text(name,-430,-15,38,C.ink,{w:700});text(note,-430,29,27,C.mute);text(DATA.leftovers[key]+'건',505,0,46,C.main,{w:700,a:'right'});
+  const sweep=seg(t,LAST_CUE+.75,LAST_CUE+1.35,x=>x);if(sweep>0&&sweep<1){ctx.beginPath();ctx.roundRect(-540,-58,1080,116,18);ctx.clip();const x=lerp(-900,900,sweep)-i*28,s=ctx.createLinearGradient(x-150,0,x+150,40);s.addColorStop(0,'rgba(143,227,192,0)');s.addColorStop(.5,'rgba(143,227,192,.4)');s.addColorStop(1,'rgba(143,227,192,0)');ctx.fillStyle=s;ctx.fillRect(-540,-58,1080,116)}ctx.restore()});
+ // 첫 카드보다 숫자판이 먼저 나와 시선을 모은다
+ const a=seg(t,.45,.85,out),roll=landed?landed-1+seg(t,CUE(landed-1),CUE(landed-1)+8*F,out):0,done=t>LAST_CUE+.6;
+ fade(a,()=>{ctx.save();ctx.translate(1520,480);ctx.scale(lerp(.9,1,a),lerp(.9,1,a));text('확인한 항목',0,-150,36,C.mute,{a:'center'});const lh=200;ctx.save();ctx.beginPath();ctx.rect(-190,-lh/2,380,lh);ctx.clip();for(const j of[Math.floor(roll),Math.floor(roll)+1])text(String(j),-70,(j-roll)*lh,190,C.main,{mono:1,w:600,a:'center'});text('/5',70,0,110,C.mute,{mono:1,a:'center'});ctx.restore();ctx.restore()});
+ if(done)fade(seg(t,LAST_CUE+.6,LAST_CUE+.9),()=>pill('RESULT: CLEAN',1520,690,38,C.main,C.white,{mono:1}))}
+
+/* ---------- 요약: 증거 화면이 한 칸씩 넘어가고 동사가 바뀐다 (word-relay-filmstrip) ---------- */
+const VERBS=['올립니다','지킵니다','치웁니다'],NOTES=['스크립트 하나로 VPC부터 EC2까지.','필요한 포트만, 필요한 사람에게만.','만든 순서의 반대로, 0건이 될 때까지.'];
+const CUT=[0,2.9,5.8],REEL={x:100,w:820,h:460,gap:90,cy:540};
+const shell=rows=>rows.forEach(([kind,s],i)=>{const y=96+i*68;if(kind==='in'){text('$',44,y,32,'#8fb3a6',{mono:1});text(s,80,y,32,C.white,{mono:1})}else text(s,80,y,32,C.mint,{mono:1,w:600})});
+const FRAMES=[{dark:1,draw(){shell([['in','scripts/create-infra.sh'],['out','VPC, Subnet, IGW, Route'],['out','SG, Key Pair, EC2'],['in','curl http://'+DATA.ip+'/health'],['out',DATA.health.body]])}},
+ {draw(){text('인바운드 규칙',44,70,34,C.mute,{w:600});[['80','0.0.0.0/0','누구나'],['22','내 IP/32','나만']].forEach((r,i)=>{const y=122+i*150;box(44,y,732,122,16,C.tint,C.main,3);text(r[0],84,y+62,58,C.main,{mono:1,w:600});text(r[1],210,y+62,38,C.ink,{mono:1});text(r[2],736,y+62,38,C.ink,{a:'right',w:700})});text('나머지 포트는 모두 닫힘',44,427,27,C.mute)}},
+ {dark:1,draw(){shell([['in','scripts/check-leftovers.sh'],...['EC2','EBS','VPCs'].map(k=>['out',(k==='VPCs'?'VPC':k).padEnd(8)+DATA.leftovers[k]]),['out','RESULT: CLEAN']])}}];
+/** 글자가 가려진 칸 아래에서 하나씩 올라오고, 다음 말이 오기 전에 먼저 위로 빠진다 */
+function relay(word,x,y,size,color,start,end,t){const h=size*1.3,leave=seg(t,end-8*F,end,p=>p*p);ctx.save();ctx.beginPath();ctx.rect(x-10,y-h/2,900,h);ctx.clip();
+ [...word].forEach((ch,i)=>{const p=seg(t,start+i*1.6*F,start+(i*1.6+16)*F,out);if(p>0&&leave<1)text(ch,x+width(word.slice(0,i),size,{w:700}),y+(1-p)*h-leave*h,size,mix(color,C.mute,seg(t,end-14*F,end-6*F)),{w:700})});ctx.restore()}
+function drawRelay(t){ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);const n=CUT.filter(c=>t>=c).length-1,pos=CUT.reduce((s,c,i)=>s+(i?seg(t,c-8*F,c+10*F):0),0);
+ fade(seg(t,.05,.5),()=>FRAMES.forEach((f,i)=>{const far=Math.abs(i-pos),d=Math.min(1,far),k=1-.06*d;if(far>1.6)return;ctx.save();ctx.translate(REEL.x+REEL.w/2,REEL.cy+(i-pos)*(REEL.h+REEL.gap));ctx.scale(k,k);ctx.translate(-REEL.w/2,-REEL.h/2);
+  card(0,0,REEL.w,REEL.h,26,f.dark?C.ink:C.white,f.dark?null:C.line,1-d);f.draw();fade(.68*d,()=>box(-3,-3,REEL.w+6,REEL.h+6,28,C.bg));ctx.restore()}));
+ const start=n?CUT[n]+7*F:.7,end=CUT[n+1]??1e3,near=CUT.slice(1).reduce((m,c)=>t>=c-8*F&&t<c+26*F?(t<c?1-seg(t,c-8*F,c-2*F):seg(t,c+10*F,c+26*F)):m,seg(t,.6,1.1));
+ line(REEL.x+REEL.w+10,REEL.cy,lerp(REEL.x+REEL.w+10,990,near),REEL.cy,C.main,4);fade(seg(t,.3,.8),()=>text('내 웹사이트를',1030,REEL.cy-78,84,C.mute,{w:500}));relay(VERBS[n],1030,REEL.cy+62,136,C.main,start,end,t);
+ fade(seg(t,start,start+.3)*(1-seg(t,end-10*F,end-2*F)),()=>{text((n+1)+' / '+VERBS.length,1034,REEL.cy-190,30,C.main,{mono:1,w:600});text(NOTES[n],1034,REEL.cy+196,36,C.ink)})}
+
+/* ---------- 끝: 끝말이 세로로 굴러 답에 멈춘다 (vertical-word-roll-blur-cycle) ---------- */
+const REELWORDS=['나','친구','평가자','누구나'],ROLL_AT=[1.5,2.55,3.6],ROLL_LEN=.62,settle=u=>{const b=u-1;return .7*(1-Math.pow(1-u,5))+.3*(1+2.7*b*b*b+1.7*b*b)};
+/** 세로 방향으로만 흐린 글자. 여러 번 겹쳐 그리므로 모든 브라우저에서 같다. */
+function blurY(s,x,y,size,color,alpha,b){if(b<.4)return fade(alpha,()=>text(s,x,y,size,color,{w:700}));for(let i=-9;i<=9;i++)fade(alpha*.115*Math.exp(-i*i/40),()=>text(s,x,y+i*b*.24,size,color,{w:700}))}
+function wordRoll(t,x,y,size){const row=size*1.32,where=q=>ROLL_AT.reduce((s,a)=>s+settle(clamp((q-a)/ROLL_LEN)),0),pos=where(t),speed=Math.abs(where(t+F)-where(t))*14;ctx.save();ctx.beginPath();ctx.rect(x-10,y-row*1.5,900,row*3);ctx.clip();
+ REELWORDS.forEach((w,i)=>{const d=Math.abs(i-pos);if(d>2)return;const rest=i===REELWORDS.length-1?1:1-seg(t,ROLL_AT[2]+1.1,ROLL_AT[2]+1.7),a=(d<1?1-.65*d:Math.max(.08,.35-.27*(d-1)))*rest;blurY(w,x,y+(i-pos)*row,size,mix(C.pale,C.white,clamp(1-2.4*d)),a,(d<1?9*d:9+5*(d-1))+speed)});ctx.restore()}
+function drawEnd(t){ctx.fillStyle=C.deep;ctx.fillRect(0,0,W,H);const stem='접속하는 사람은 ';fade(seg(t,.5,1),()=>{text(stem,100,350,120,C.white,{w:700});wordRoll(t,100+width(stem,120,{w:700}),350,120)});
+ [['접속 확인','GET /health → '+DATA.health.code+' '+DATA.health.body],['접근 제한','80은 모두, 22는 내 IP만'],['비용 정리','남은 리소스 0건']].forEach((r,i)=>fade(seg(t,4.6+i*.3,5.1+i*.3),()=>{text(r[0],104,660+i*80,40,C.pale);text(r[1],380,660+i*80,44,C.white,{w:600})}))}
+
+/* ---------- 구성도. 여러 장면이 같은 자리를 쓴다. ---------- */
+const M={region:[330,215,1510,715],vpc:[370,262,1430,530],subnet:[770,445,990,320],user:[60,500,220,120],me:[60,735,220,120],igw:[420,500,230,120],rt:[800,312,420,104],sg:[810,500,300,120],ec2:[1330,500,390,120],ebs:[1330,655,390,80],iam:[800,822,420,84]};
+const ZONES={region:'AWS 서울 리전',vpc:'VPC 10.0.0.0/16',subnet:'Public Subnet 10.0.1.0/24'};
+const NAMES={user:['사용자','브라우저, curl'],me:['나','SSH, AWS CLI'],igw:['IGW','Internet Gateway'],rt:['Route Table','0.0.0.0/0 → igw'],sg:['Security Group','80 모두, 22 나만'],ec2:['EC2 · Nginx','t2.micro'],ebs:['EBS 8 GiB',''],iam:['IAM b3-1-operator','']};
+const WAYS={http:[[280,560],[420,560],[650,560],[810,560],[1110,560],[1330,560]],out:[[1525,500],[1525,364],[1220,364],[800,364],[535,364],[535,500]]};
+function zone(k,p,hot){const[x,y,w,h]=M[k];fade(p,()=>{box(x,y,w,h,24,k==='subnet'?'#dff0e8':null,hot?C.main:C.line,hot?5:3,[14,10]);text(ZONES[k],x+24,y+28,26,hot?C.main:C.mute,{w:600})})}
+function node(k,o={}){const[x,y,w,h]=M[k],[a,b]=NAMES[k],cx=x+w/2,cy=y+h/2;fade(o.p??1,()=>{box(x,y,w,h,16,o.hot?C.main:C.white,o.hot?C.main:C.line,o.hot?4:2.5);const c=o.hot?C.white:C.ink,sub=o.sub??b;text(a,cx,sub?cy-17:cy,a.length>13?31:34,c,{a:'center',w:700});if(sub)text(sub,cx,cy+25,24,o.hot?C.pale:C.mute,{a:'center'})})}
+/** 꺾인 길 위에서 길이 비율 p인 점과 거기까지의 점들 */
+function along(pts,p){const d=pts.slice(1).map((q,i)=>Math.hypot(q[0]-pts[i][0],q[1]-pts[i][1])),total=d.reduce((a,b)=>a+b,0);let left=total*clamp(p);const done=[pts[0]];
+ for(let i=0;i<d.length;i++){if(left<=d[i]){const u=left/d[i],q=[0,1].map(k=>lerp(pts[i][k],pts[i+1][k],u));return{done:[...done,q],q}}left-=d[i];done.push(pts[i+1])}return{done,q:pts[pts.length-1]}}
+const onPlane=q=>CAM?proj(...q):q;
+function route(k,p,color,lw,dash){if(p<=0)return;const pts=along(WAYS[k],p).done.map(onPlane);strokePath(pts,1,color,lw*(CAM?onPlane(WAYS[k][2])[2]:1),dash)}
+function packet(q,color=C.main,r=17){ctx.beginPath();ctx.arc(q[0],q[1],r+7,0,7);ctx.fillStyle=C.white;ctx.fill();ctx.beginPath();ctx.arc(q[0],q[1],r,0,7);ctx.fillStyle=color;ctx.fill()}
+
+/* ---------- 머리말과 자막 ---------- */
+function header(sc,t){const p=seg(t,.1,.8,out);ctx.save();ctx.beginPath();ctx.rect(80,60,1760,130);ctx.clip();ctx.translate(0,(1-p)*130);text(sc.title,100,124,64,C.ink,{w:700});ctx.restore()}
+const captionAt=(sc,t)=>sc.caps.reduce((c,x)=>x[0]<=t?x:c,null);
+function caption(sc,t){const c=captionAt(sc,t);if(!c)return;const p=seg(t,c[0],c[0]+.45,out);fade(p*(1-seg(t,sc.dur-.4,sc.dur)),()=>text(c[1],100,994+(1-p)*18,38,sc.light?C.white:C.ink))}
+/** 실제 AWS 화면으로 오해하지 않게 하는 표시 */
+const mockNote=(light,more='')=>text('모의 실행 화면, IP는 문서용 예시'+more,1840,1042,24,light?C.pale:C.mute,{a:'right'});
+
+/* ---------- 소개 앞부분: 내 컴퓨터에서만 열리는 페이지 ---------- */
+function drawIntro(t){ctx.fillStyle=C.deep;ctx.fillRect(0,0,W,H);fade(1-seg(t,5,5.5),()=>{
+  fade(seg(t,.3,.8),()=>{browser(100,300,820,470,'http://localhost');text('Hello Cloud',160,500,84,C.ink,{w:700});text('내 컴퓨터',160,600,40,C.mute);fade(seg(t,1.2,1.5),()=>pill('열림',815,690,36,C.main,C.white))});
+  fade(seg(t,2.2,2.7),()=>{browser(1000,300,820,470,'http://localhost');text('연결할 수 없음',1060,500,72,C.red,{w:700});text('친구의 컴퓨터',1060,600,40,C.mute);fade(seg(t,3,3.3),()=>pill('안 열림',1700,690,36,C.red,C.white))})});
+ if(t>5.5)drawHeadline(t);fade(seg(t,TYPE.e+.25,TYPE.e+.65),()=>text('AWS에 올리고, 확인하고, 치우기까지',104,730,46,C.pale));
+ fade(seg(t,TYPE.e-.2,TYPE.e+.4),()=>['인터넷','IGW','Security Group','EC2 · Nginx'].forEach((n,i)=>{const y=250+i*160;box(1450,y,370,100,16,i===3?C.white:null,C.pale,3);text(n,1635,y+51,34,i===3?C.main:C.white,{a:'center',w:600});if(i<3)arrow(1635,y+106,1635,y+152,C.pale,4,12)}))}
+
+/* ---------- 네트워크: 스크립트 1~4단계가 구성도를 채운다 ---------- */
+const NET=[[.8,'create-vpc'],[3.6,'create-subnet'],[6.4,'attach-internet-gateway'],[9.6,'create-route']];
+function drawNet(t){const on=(i,d=.6)=>seg(t,NET[i][0],NET[i][0]+d,out),i=NET.reduce((n,x,j)=>t>=x[0]?j:n,0),hot=j=>i===j&&t<NET[j][0]+2.2;
+ fade(seg(t,.2,.7),()=>{zone('region',1);node('user');node('me')});zone('vpc',on(0),hot(0));zone('subnet',on(1),hot(1));
+ const slide=seg(t,7.2,7.9),q=seg(t,6.4,6.8);if(q>0)fade(q,()=>{ctx.save();ctx.translate((slide-1)*66,0);node('igw',{hot:hot(2)});ctx.restore()});
+ fade(seg(t,8,8.4)*(1-seg(t,9.4,9.8)),()=>pill('붙이기 완료',535,662,26,C.tint,C.main));
+ if(t>=9.6){const local=t<10.6;node('rt',{p:on(3),hot:hot(3),sub:local?'10.0.0.0/16 → local':undefined})}
+ const way=[[1180,445],[1180,416]],link=seg(t,10.9,11.3);if(link>0){strokePath(along(way,link).done,1,C.main,6);const p=seg(t,11.2,12);strokePath(along([[800,364],[535,364],[535,500]],p).done,1,C.main,6)}
+ if(t>12.4){const p=seg(t,12.4,14.6,x=>x<.5?2*x*x:1-2*(1-x)*(1-x)),path=[[1180,600],[1180,364],[535,364],[535,560],[288,560]];packet(along(path,p).q);fade(seg(t,14.5,14.9),()=>pill('인터넷 도착',170,452,28,C.main,C.white))}
+ fade(seg(t,NET[i][0],NET[i][0]+.3),()=>{const s=(i+1)+'/7  aws ec2 '+NET[i][1],w=width(s,30,{mono:1,w:600})+56;box(1840-w,92,w,64,14,C.ink);text(s,1840-w+28,125,30,C.white,{mono:1,w:600})})}
+
+/* ---------- 보안 그룹: 네 연결이 문 앞에서 갈린다 ---------- */
+const LANES=[['누구나','TCP 80',1,'80 ← 0.0.0.0/0'],['내 IP','TCP 22',1,'22 ← 내 IP/32'],['다른 IP','TCP 22',0,'22 ← 내 IP/32'],['누구나','TCP 3306',0,'규칙 없음']],LANE=i=>1.2+i*2.6;
+function drawGate(t){fade(seg(t,.2,.7),()=>{card(770,230,420,690,24,C.white,C.main);text('Security Group',980,276,36,C.main,{a:'center',w:700});card(1420,400,400,350,24,C.white,C.line);text('EC2 · Nginx',1620,540,44,C.ink,{a:'center',w:700});text('80, 22에서 듣는 중',1620,600,28,C.mute,{a:'center'})});
+ LANES.forEach(([who,port,ok,rule],i)=>{const y=370+i*145,a=LANE(i);fade(seg(t,a-.6,a-.1),()=>{card(100,y-50,330,100,16);text(who,265,y-15,32,C.ink,{a:'center',w:700});text(port,265,y+23,27,C.mute,{a:'center',mono:1})});
+  const go=seg(t,a,a+.8),scan=t-a-.8,judged=scan>.45,pass=seg(t,a+1.3,a+2.1),color=judged&&!ok?C.red:C.main;
+  fade(seg(scan,0,.2),()=>{box(800,y-42,360,84,14,judged?(ok?C.tint:C.redT):C.bg,judged?color:C.line,3);text(rule,980,judged?y-14:y,28,C.ink,{a:'center',mono:!!rule.match(/\d/),w:600});if(judged)text(ok?'허용':'차단',980,y+21,25,color,{a:'center',w:600})});
+  if(t<a)return;line(445,y,lerp(445,740,go),y,color,4);if(ok&&pass>0){const y2=clamp((y-430)/290)*230+460;strokePath(curve([1190,y],[1310,y],[1310,y2],[1405,y2]),pass,C.main,4);packet(curve([1190,y],[1310,y],[1310,y2],[1405,y2])[Math.round(pass*36)])}
+  else if(!judged||ok)packet([lerp(445,735,go),y],color);
+  else{const f=clamp((scan-.45)/.6);fade(1-f*f,()=>packet([735-f*30,y+f*f*70],C.red));fade(seg(t,a+1.5,a+1.8),()=>pill('버려짐',610,y,27,C.redT,C.red))}})}
+
+/* ---------- 서버: 첫 부팅에 user-data가 할 일을 끝낸다 ---------- */
+const BOOT=DATA.boot,BOOT_AT=i=>1.6+i*1.15,BOOT_END=BOOT_AT(BOOT.length-1)+.9;
+function drawServer(t){const n=BOOT.filter((_,i)=>t>=BOOT_AT(i)+.7).length,up=t>BOOT_END+.3;
+ fade(seg(t,.3,.8),()=>{box(100,230,1010,690,24,C.ink);text('scripts/user-data.sh',144,284,30,'#8fb3a6',{mono:1});BOOT.forEach(([code,note],i)=>{const a=BOOT_AT(i),y=362+i*108;if(t<a)return;const s=code.slice(0,Math.floor(code.length*clamp((t-a)/.5)));text(s,144,y,31,C.white,{mono:1,w:600});fade(seg(t,a+.4,a+.7),()=>text(note,144,y+42,26,C.mint));check(1052,y+10,14,seg(t,a+.65,a+.95),C.mint)})});
+ fade(seg(t,.6,1.1),()=>{card(1170,230,650,340,24,C.white,up?C.main:C.line);text('EC2',1214,298,56,C.ink,{w:700});pill(up?'실행 중':'시작 중',1725,298,29,up?C.main:C.amberT,up?C.white:C.amber);['t2.micro, Ubuntu 24.04','EBS gp3 8 GiB'].forEach((s,i)=>text(s,1214,376+i*48,32,C.mute));box(1214,494,562,20,10,C.bg);box(1214,494,562*clamp((n+(t>1.6?.3:0))/BOOT.length),20,10,C.main)});
+ [['안에서','curl localhost'],['바깥으로','curl example.com']].forEach(([a,cmd],i)=>fade(seg(t,BOOT_END+.7+i*1.3,BOOT_END+1.1+i*1.3,out),()=>{const y=606+i*166;card(1170,y,650,148,20);text(a,1214,y+48,30,C.mute);text(cmd,1214,y+98,33,C.ink,{mono:1,w:600});fade(seg(t,BOOT_END+1.3+i*1.3,BOOT_END+1.6+i*1.3),()=>text('200',1776,y+74,58,C.main,{mono:1,w:600,a:'right'}))}))}
+
+/* ---------- 확인: 요청이 네 곳을 지나갔다 돌아온다 ---------- */
+const HOPS=[['사용자','AWS 밖에서'],['IGW','공인 IP를 사설 IP로'],['Security Group','80 허용'],['Nginx','/health']],HOP=i=>100+i*460;
+function drawVerify(t){drawPill(t,960,306);const go=seg(t,3.5,6.7,x=>x),back=seg(t,7.5,9.3,ease),pos=t<7.5?go*3:3-back*3;
+ fade(seg(t,2.9,3.4),()=>{line(270,590,1650,590,C.line,6);if(go>0&&!back)line(270,590,270+go*1380,590,C.main,6);if(back>0){line(270,590,1650,590,C.main,6)}
+  HOPS.forEach(([a,b],i)=>{const near=t>3.5&&t<9.6&&Math.abs(pos-i)<.26;card(HOP(i),520,340,140,20,near?C.main:C.white,near?C.main:C.line);text(a,HOP(i)+170,572,a.length>12?37:40,near?C.white:C.ink,{a:'center',w:700});text(b,HOP(i)+170,620,27,near?C.pale:C.mute,{a:'center'})});
+  if(t>3.5&&t<9.4){const x=270+pos*460,y=478;if(t<7.5)pill('GET',x,y,26,C.main,C.white,{mono:1});else pill(DATA.health.code+' '+DATA.health.body,x,y,26,C.main,C.white,{mono:1})}});
+ fade(seg(t,9.5,10,out),()=>{box(100,740,1140,170,22,C.ink);text('status : '+DATA.health.code,146,796,40,C.mint,{mono:1});text('body   : '+DATA.health.body,146,854,40,C.mint,{mono:1})});
+ fade(seg(t,10.6,10.9),()=>{const k=1+.12*(1-seg(t,10.6,11,out));ctx.save();ctx.translate(1550,825);ctx.scale(k,k);box(-270,-85,540,170,22,C.main);check(-175,0,34,seg(t,10.8,11.2));text('PASS',45,3,92,C.white,{a:'center',w:700});ctx.restore()})}
+
+/* ---------- 점검: 증상으로 나누고 바깥에서 안쪽으로 본다 ---------- */
+const PROBES=[['라우팅','describe-route-tables','0.0.0.0/0 → igw'],['보안 그룹','describe-security-groups','80 ← 0.0.0.0/0'],['퍼블릭 IP','describe-instances','접속한 주소와 같음'],['서버','ss -ltnp','80에서 듣는 중']],PROBE=i=>5.4+i*1.9;
+function drawProbe(t){[['timed out','패킷이 버려짐','1, 2, 3을 본다',.8],['refused','서버에는 도착함','4를 본다',2.8]].forEach(([m,why,go,a],i)=>fade(seg(t,a,a+.5,out),()=>{const x=100+i*880;card(x,226,840,176,22);text(m,x+44,290,52,C.red,{mono:1,w:600});text(why,x+44,356,32,C.mute);fade(seg(t,a+.8,a+1.1),()=>pill(go,x+660,314,32,C.redT,C.red))}));
+ PROBES.forEach(([n,cmd,okay],i)=>{const a=PROBE(i),x=100+i*440,on=t>=a&&t<a+1.9,done=seg(t,a+1.1,a+1.4);fade(seg(t,4.4+i*.12,4.8+i*.12),()=>{card(x,470,400,430,22,on?C.tint:C.white,on?C.main:C.line);text(String(i+1),x+40,546,72,on||done?C.main:C.line,{w:700});text(n,x+40,640,46,C.ink,{w:700});text(cmd,x+40,704,23,C.mute,{mono:1});
+   fade(done,()=>{box(x+24,780,352,84,14,C.main);text(okay,x+200,823,29,C.white,{a:'center',w:600})})});if(i)fade(seg(t,a-.3,a),()=>arrow(x-36,685,x-4,685,C.main,5,14))})}
+
+/* ---------- 장면 순서 ---------- */
+const step=sc=>({...sc,draw(t){ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);header(sc,t);fade(seg(t,.05,.4)*(1-seg(t,sc.dur-.4,sc.dur)),()=>sc.body(t));caption(sc,t);if(sc.mock)mockNote()}});
+const LIST=[
+{name:'소개',dur:11.4,draw:drawIntro,caps:[[0,'내 컴퓨터에서만 보이는 웹사이트를 누구나 쓰게 만듭니다.']]},
+step({wipe:1,name:'권한',title:'어떤 권한으로 시작할까',dur:12.4,body:drawKeys,caps:[[.6,'루트 계정은 IAM 사용자를 만들 때만 쓰고 내려놓습니다.'],[4,'관리자 권한도 이 실습에는 너무 넓습니다.'],[6.8,'필요한 일만 할 수 있는 정책 하나를 연결합니다.'],[9.1,'비싼 서비스는 정책에서 아예 거부합니다.']]}),
+step({name:'네트워크',title:'네트워크 만들기',dur:16.2,mock:1,body:drawNet,caps:[[.8,'서울 리전에 격리된 네트워크를 만듭니다.'],[3.6,'그 안에 서버가 들어갈 서브넷을 나눕니다.'],[6.4,'인터넷으로 통하는 문을 만들어 VPC에 붙입니다.'],[9.6,'처음에는 VPC 안쪽 길만 압니다.'],[10.8,'모르는 주소는 모두 문으로 보내는 경로를 더합니다.'],[12.4,'이 경로가 서브넷을 퍼블릭으로 만듭니다.']]}),
+step({name:'보안 그룹',title:'누구를 들여보낼까',dur:12.6,body:drawGate,caps:[[.6,'웹 페이지는 누구나 봐야 하므로 80번을 모두에게 엽니다.'],[LANE(1),'22번은 서버를 관리하는 내 IP 하나만 허용합니다.'],[LANE(2),'같은 22번이라도 다른 IP에서 오면 답 없이 버립니다.'],[LANE(3),'열지 않은 포트는 처음부터 막혀 있습니다.']]}),
+step({name:'서버',title:'서버가 스스로 준비한다',dur:14.4,mock:1,body:drawServer,caps:[[.6,'첫 부팅 때 스크립트가 Nginx를 설치합니다.'],[BOOT_AT(2),'/health는 항상 200과 OK를 돌려줍니다.'],[BOOT_END,'서버 안에서 웹과 인터넷이 모두 되는지 확인합니다.']]}),
+{name:'둘러보기',wipe:1,light:1,dur:13.4,draw(t){drawTour(t);caption(this,t)},caps:[[.4,'완성한 구성을 가까이에서 봅니다.'],[2.4,'문을 지나면 라우트 테이블과 보안 그룹이 있습니다.'],[5,'그 뒤에 Nginx가 도는 EC2와 디스크가 있습니다.'],[7.4,'IAM은 패킷이 아니라 AWS 조작을 가려냅니다.'],[9.8,'들어오는 길과 나가는 길이 모두 이어졌습니다.']]},
+{name:'연결',wipe:1,dur:8.8,draw(t){ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);header({title:'이제 공개 주소가 생겼다'},t);fade(1-seg(t,8.4,8.8),()=>drawHub(t));caption(this,t);mockNote()},caps:[[.4,'처음에는 내 컴퓨터에서만 열리던 페이지였습니다.'],[JOIN,'다섯 부품이 이어져 누구나 들어올 수 있습니다.']]},
+step({name:'확인',title:'밖에서 불러 보기',dur:13.6,mock:1,body:drawVerify,caps:[[.6,'AWS 밖에 있는 컴퓨터에서 /health를 부릅니다.'],[3.5,'요청은 문과 보안 그룹을 지나 Nginx에 닿습니다.'],[7.5,'응답은 들어온 연결을 따라 그대로 돌아옵니다.'],[10.6,'상태 코드와 본문이 모두 맞아야 통과입니다.']]}),
+step({name:'점검',title:'접속이 안 되면',dur:14.6,body:drawProbe,caps:[[.6,'먼저 오류 문구를 봅니다. timed out이면 길에서 막혔습니다.'],[2.8,'refused는 서버까지 갔지만 받아 줄 프로그램이 없는 것입니다.'],[5.2,'그다음 바깥에서 안쪽으로 하나씩 확인합니다.'],[PROBE(3),'한 번에 하나만 바꿔야 원인을 알 수 있습니다.']]}),
+step({name:'정리',title:'다 썼으면 남김없이',dur:10.4,mock:1,body:drawSweep,caps:[[.6,'돈이 나가는 것부터 만든 순서의 반대로 지웁니다.'],[CUE(3),'연결된 것이 남아 있으면 AWS가 삭제를 거부합니다.'],[LAST_CUE+.6,'검사 스크립트가 남은 리소스 0건을 확인했습니다.']]}),
+{name:'요약',dur:9,draw(t){drawRelay(t);mockNote()},caps:VERBS.map((v,i)=>[CUT[i],'내 웹사이트를 '+v+' '+NOTES[i]])},
+{name:'끝',wipe:1,dur:9,draw(t){drawEnd(t);mockNote(1,', AI 음성')},caps:[[0,'이제 누구나 접속합니다.']]}];
+const SCENES=LIST.map((s,i)=>({...s,at:LIST.slice(0,i).reduce((a,b)=>a+b.dur,0)})),DURATION=LIST.reduce((a,b)=>a+b.dur,0),WIPE=.7;
+const sceneAt=t=>SCENES.reduce((n,s,i)=>s.at<=t?i:n,0);
+function render(at){const t=Math.max(0,Math.min(DURATION-1e-4,at)),i=sceneAt(t),s=SCENES[i],l=t-s.at;ctx.save();s.draw(l);
+ // 어두운 화면과 밝은 화면이 만나는 곳만 화면을 밀어 넘긴다
+ if(s.wipe&&l<WIPE){const prev=SCENES[i-1];ctx.beginPath();ctx.rect(0,0,W,H*(1-ease(l/WIPE)));ctx.clip();prev.draw(prev.dur-1e-4)}ctx.restore()}
+
+/* ---------- 효과음 목록. 화면과 같은 상수에서 시각을 얻으므로 연출을 고쳐도 소리가 따라온다. ----------
+ * sound.py 가 film.cues 를 읽어 film.m4a 를 만든다.
+ * t: 영상 전체 기준 시각(초), kind: demo/sound/synth.py 의 효과음 이름, n: 음 높이 순서, g: 크기 배율 */
+const CUES=(()=>{const list=[];
+ const on=(name,fn)=>{const s=SCENES.find(x=>x.name===name);fn((t,kind,n=0,g=1)=>list.push({t:s.at+t,kind,n,g}))};
+ const typing=(add,a,dur,chars)=>{const n=Math.max(1,Math.min(chars,Math.round(dur/.075)));for(let i=0;i<n;i++)add(a+dur*i/n,'key',i)};
+ SCENES.forEach(s=>{if(s.wipe)list.push({t:s.at,kind:'whoosh',n:0,g:1})});
+ on('소개',add=>{add(.3,'pop',0);add(1.2,'ok');add(2.2,'pop',1);add(3,'error');
+  typing(add,TYPE.a,TYPE.b-TYPE.a,DRAFT.length);typing(add,TYPE.c,TYPE.d-TYPE.c,PLAIN.length);typing(add,TYPE.d,TYPE.e-TYPE.d,FINAL.length);add(TYPE.e+.1,'chime',2)});
+ on('권한',add=>{KEYS.forEach((k,i)=>{add(k.up,'move',i,.8);if(i<2){add(k.down+8*F,'thud',i);add(k.down+.35,'error',0,.6)}else add(k.up+.75,'chime',1)});for(let i=0;i<4;i++)add(9+i*.15,'pop',3-i,.8)});
+ on('네트워크',add=>{NET.forEach(([a],i)=>{add(a,'pop',i);add(a+.35,'thud',i,.7)});add(7.75,'dock',2,.8);add(10.9,'move',0,.8);add(12.4,'riser',0,.7);add(14.5,'chime',4)});
+ on('보안 그룹',add=>LANES.forEach((l,i)=>{const a=LANE(i);add(a,'move',i,.8);add(a+1.25,l[2]?'ok':'warn');if(!l[2])add(a+1.45,'drop',0,.8)}));
+ on('서버',add=>{BOOT.forEach(([code],i)=>{typing(add,BOOT_AT(i),.5,code.length);add(BOOT_AT(i)+.7,'blip',i)});add(BOOT_END+.3,'chime',3);[0,1].forEach(i=>{add(BOOT_END+.7+i*1.3,'pop',i);add(BOOT_END+1.35+i*1.3,'ok')})});
+ on('둘러보기',add=>{FLYERS.forEach(([,land],i)=>add(land,'thud',i,.9));add(8.9,'move',0,.8);add(10,'chime',3,.8)});
+ on('연결',add=>{add(FLIP-.1,'whoosh',0,.8);for(let i=0;i<5;i++)add(JOIN+i*.03,'pop',i,.6);add(PIPE+.35,'shimmer')});
+ on('확인',add=>{add(PILL_POP,'pop',0);typing(add,PILL_POP+.3,PILL_TIME-PILL_POP-.4,ASK.length);for(let i=0;i<4;i++){add(3.5+[0,1.3,1.9,3.2][i],'blip',i);if(i)add(7.5+i*.6,'blip',3-i,.8)}add(9.5,'ok');add(10.6,'dock',4)});
+ on('점검',add=>{add(.8,'warn');add(2.8,'error');PROBES.forEach((_,i)=>{add(PROBE(i),'move',i,.7);add(PROBE(i)+1.1,'chime',i,.7)})});
+ on('정리',add=>{SWEPT.forEach((_,i)=>{add(CUE(i),'thud',i,1.2);add(CUE(i)+.15,'blip',i)});add(LAST_CUE+.7,'shimmer')});
+ on('요약',add=>CUT.forEach((c,i)=>{if(i)add(c-.25,'whoosh',0,.6);add(c+.75,'pop',i*2)}));
+ on('끝',add=>{ROLL_AT.forEach((a,i)=>add(a,'move',i,.8));add(ROLL_AT[2]+ROLL_LEN*.8,'shimmer');for(let i=0;i<3;i++)add(4.6+i*.3,'pop',i*2,.5)});
+ return list.sort((a,b)=>a.t-b.t)})();
+
+/* ---------- 재생 ---------- */
+const $=id=>document.getElementById(id),fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+let now=0,playing=false,last=0,said='',started=false;
+// 소리가 나는 동안에는 소리의 시각을 따라가 화면과 어긋나지 않게 한다
+const audio=new Audio('film.m4a');audio.preload='auto';const audible=()=>!audio.error&&!audio.paused&&!audio.seeking&&audio.readyState>2;
+$('track').innerHTML=SCENES.map(s=>'<button style="flex-grow:'+s.dur+'" aria-label="'+s.name+' 장면으로 이동"><i><b></b></i>'+s.name+'</button>').join('');
+const bars=[...$('track').children];
+/** 재생 전에는 빈 첫 화면 대신 제목이 완성된 화면을 보인다 */
+const POSTER=10.8;
+function show(){render(started?now:POSTER);const i=sceneAt(now);bars.forEach((b,j)=>{b.querySelector('b').style.width=clamp((now-SCENES[j].at)/SCENES[j].dur)*100+'%';b.setAttribute('aria-current',j===i)});$('time').textContent=fmt(now)+' / '+fmt(DURATION);$('play').textContent=playing?'일시 정지':now>=DURATION?'다시 보기':'재생';const c=captionAt(SCENES[i],now-SCENES[i].at);if(c&&c[1]!==said)$('live').textContent=said=c[1]}
+function tick(ts){if(!playing)return;now=Math.min(DURATION,audible()?audio.currentTime:audio.ended?DURATION:now+(audio.error?Math.min(.1,(ts-last)/1000):0));last=ts;if(now>=DURATION-.05){now=DURATION;playing=false;audio.pause()}show();if(playing)requestAnimationFrame(tick)}
+function toggle(on=!playing){if(on&&now>=DURATION)now=0;const was=playing;playing=on;last=performance.now();if(on){started=true;sound()}else audio.pause();show();if(on&&!was)requestAnimationFrame(tick)}
+/** 화면의 시각에서 소리를 튼다. 누르기 전이라 브라우저가 막으면 첫 화면에서 기다린다. */
+function sound(){if(Math.abs(audio.currentTime-now)>.05)audio.currentTime=now;audio.play().catch(e=>{if(e.name!=='NotAllowedError')return;playing=false;started=now>0;show()})}
+function mute(){audio.muted=!audio.muted;$('mute').textContent=audio.muted?'소리 켜기':'소리 끄기'}
+/** 장면의 첫 화면은 비어 있으므로 옮긴 뒤 바로 재생한다 */
+function go(t){now=Math.max(0,Math.min(DURATION,t));toggle(true)}
+const jump=d=>{const i=sceneAt(now);go(d<0&&now-SCENES[i].at>1.5?SCENES[i].at:SCENES[Math.max(0,Math.min(SCENES.length-1,i+d))].at)};
+const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+bars.forEach((b,i)=>b.onclick=()=>go(SCENES[i].at));
+$('play').onclick=()=>toggle();cv.onclick=()=>toggle();$('prev').onclick=()=>jump(-1);$('next').onclick=()=>jump(1);$('full').onclick=full;$('mute').onclick=mute;
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(e.key==='ArrowLeft')jump(-1);else if(e.key==='ArrowRight')jump(1);else if(e.key==='m'||e.key==='M'||e.key==='ㅡ')mute()});
+/** 캔버스는 글꼴을 스스로 불러오지 않으므로 화면에 쓰는 글자를 모두 미리 불러온다 */
+const GLYPHS=[...new Set(document.scripts[0].textContent+DRAFT.join('')+FINAL.join(''))].join('');
+const fontsReady=Promise.race([Promise.all([400,500,600,700].map(w=>document.fonts.load(w+' 40px "IBM Plex Sans KR"',GLYPHS)).concat([400,500,600].map(w=>document.fonts.load(w+' 40px "IBM Plex Mono"',GLYPHS)))).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);
+window.film={duration:DURATION,scenes:SCENES,cues:CUES,render,ready:fontsReady,width};
+show();fontsReady.then(()=>{show();if(!started&&!/still/.test(location.hash)&&!matchMedia('(prefers-reduced-motion: reduce)').matches)toggle(true)});
+</script>
+</body>
+</html>

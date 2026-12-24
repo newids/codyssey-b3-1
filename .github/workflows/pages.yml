@@ -1,0 +1,68 @@
+# 영상 플레이어(demo/film/index.html), 영상(walkthrough.mp4), 평가 시연 재생기를 GitHub Pages에 배포한다.
+# walkthrough.mp4는 저장소에 두지 않고 여기서 녹화한다. 영상 내용이 그대로면 캐시에 있는 파일을 쓴다.
+# 저장소 Settings > Pages > Source가 "GitHub Actions"여야 한다.
+name: Deploy demo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "demo/**"
+      - "tests/**"
+      - "scripts/**"
+      - "docs/screenshots/**"
+      - "docs/troubleshooting.md"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      # 두 재생기가 현재 스크립트와 대본으로 만든 최신 파일인지도 여기서 확인된다.
+      - name: Run tests
+        run: python3 -m unittest discover -s tests
+      # index.html에 데이터와 연출 코드가 모두 들어 있으므로 화면은 이 파일이, 소리는 나머지가 결정한다.
+      - name: Restore recorded video
+        id: video
+        uses: actions/cache@v6
+        with:
+          path: demo/film/walkthrough.mp4
+          key: walkthrough-${{ hashFiles('demo/film/index.html', 'demo/film/*.py', 'demo/film/voice/**', 'demo/sound/synth.py') }}
+      - name: Record video
+        if: steps.video.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ffmpeg
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q playwright==1.66.1 numpy
+          "$RUNNER_TEMP/venv/bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/venv/bin/python" demo/film/record_film.py
+      # 재생기가 ../../docs 의 증빙을 읽으므로 저장소와 같은 폴더 구조로 올린다. 첫 주소는 영상 플레이어로 보낸다.
+      - name: Prepare site
+        run: |
+          mkdir -p _site/demo/film _site/demo/player _site/docs
+          cp demo/film/index.html demo/film/film.m4a demo/film/walkthrough.mp4 _site/demo/film/
+          cp -r demo/player/index.html demo/player/sound _site/demo/player/
+          cp docs/troubleshooting.md _site/docs/
+          if [ -d docs/screenshots ]; then cp -r docs/screenshots _site/docs/; fi
+          echo '<!DOCTYPE html><meta charset="utf-8"><title>B3-1 영상</title><meta http-equiv="refresh" content="0;url=demo/film/"><a href="demo/film/">영상 플레이어로 이동</a>' > _site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

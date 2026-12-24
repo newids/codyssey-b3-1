@@ -1,0 +1,299 @@
+{
+ "model": "supertonic-3",
+ "clips": [
+  {
+   "file": "01.m4a",
+   "text": "내 컴퓨터에서는 잘 열립니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.747
+  },
+  {
+   "file": "02.m4a",
+   "text": "그런데 친구는 볼 수 없습니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.589
+  },
+  {
+   "file": "03.m4a",
+   "text": "내가 만든 웹사이트를, 누구나 쓸 수 있게 만들어 봅니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 3.547
+  },
+  {
+   "file": "04.m4a",
+   "text": "루트 계정은 처음에만 쓰고 내려놓습니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.303
+  },
+  {
+   "file": "05.m4a",
+   "text": "관리자 권한도 이 실습에는 너무 넓습니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.448
+  },
+  {
+   "file": "06.m4a",
+   "text": "필요한 일만 되는 정책을 연결합니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.041
+  },
+  {
+   "file": "07.m4a",
+   "text": "비싼 서비스는 아예 막아 둡니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.741
+  },
+  {
+   "file": "08.m4a",
+   "text": "서울 리전에 나만의 네트워크를 만들고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.269
+  },
+  {
+   "file": "09.m4a",
+   "text": "그 안에 서버를 둘 서브넷을 나눕니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.146
+  },
+  {
+   "file": "10.m4a",
+   "text": "인터넷으로 통하는 문도 달아 줍니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.029
+  },
+  {
+   "file": "11.m4a",
+   "text": "아직은 안쪽 길만 알기 때문에,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.829
+  },
+  {
+   "file": "12.m4a",
+   "text": "바깥으로 나가는 길도 알려 줘야 합니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.223
+  },
+  {
+   "file": "13.m4a",
+   "text": "웹 페이지는 누구나 볼 수 있게 엽니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.03
+  },
+  {
+   "file": "14.m4a",
+   "text": "서버 관리는 내 주소에서만 합니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.98
+  },
+  {
+   "file": "15.m4a",
+   "text": "다른 주소에서 오면 대답 없이 버리고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.042
+  },
+  {
+   "file": "16.m4a",
+   "text": "열지 않은 포트는 처음부터 막혀 있습니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.181
+  },
+  {
+   "file": "17.m4a",
+   "text": "서버는 처음 켜질 때 스스로 준비합니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.346
+  },
+  {
+   "file": "18.m4a",
+   "text": "상태를 확인할 주소도 이때 만듭니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.232
+  },
+  {
+   "file": "19.m4a",
+   "text": "준비가 끝나면, 서버 안에서 먼저 확인합니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.843
+  },
+  {
+   "file": "20.m4a",
+   "text": "웹도, 인터넷도 잘 됩니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.494
+  },
+  {
+   "file": "21.m4a",
+   "text": "완성한 구성을 가까이에서 봅니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.901
+  },
+  {
+   "file": "22.m4a",
+   "text": "라우트 테이블은 길을 정하고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.784
+  },
+  {
+   "file": "23.m4a",
+   "text": "보안 그룹 뒤에는 서버가 있습니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.786
+  },
+  {
+   "file": "24.m4a",
+   "text": "아이엠은 누가 설정을 바꾸는지 가려냅니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.576
+  },
+  {
+   "file": "25.m4a",
+   "text": "들어오는 길도, 나가는 길도 이어졌습니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.23
+  },
+  {
+   "file": "26.m4a",
+   "text": "내 컴퓨터에만 있던 페이지에,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.727
+  },
+  {
+   "file": "27.m4a",
+   "text": "이제 누구나 들어올 수 있습니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.688
+  },
+  {
+   "file": "28.m4a",
+   "text": "밖에 있는 컴퓨터에서 불러 봅니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.806
+  },
+  {
+   "file": "29.m4a",
+   "text": "요청은 문과 보안 그룹을 지나 서버에 닿고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.518
+  },
+  {
+   "file": "30.m4a",
+   "text": "응답은 그 연결을 따라 돌아옵니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.89
+  },
+  {
+   "file": "31.m4a",
+   "text": "이백과 오케이가 모두 맞아야 통과입니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.459
+  },
+  {
+   "file": "32.m4a",
+   "text": "시간 초과는 길에서 막혔다는 뜻이고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.287
+  },
+  {
+   "file": "33.m4a",
+   "text": "거부는 서버까지는 갔다는 뜻입니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.891
+  },
+  {
+   "file": "34.m4a",
+   "text": "그다음 바깥에서 안쪽으로 하나씩 봅니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.227
+  },
+  {
+   "file": "35.m4a",
+   "text": "한 번에 하나만 바꿔야 원인이 보입니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.408
+  },
+  {
+   "file": "36.m4a",
+   "text": "다 썼으면, 만든 순서의 반대로 지웁니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.434
+  },
+  {
+   "file": "37.m4a",
+   "text": "하나씩 지울 때마다 확인하고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.72
+  },
+  {
+   "file": "38.m4a",
+   "text": "남은 리소스가 없으면 끝입니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.656
+  },
+  {
+   "file": "39.m4a",
+   "text": "내 웹사이트를 올리고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.32
+  },
+  {
+   "file": "40.m4a",
+   "text": "지키고,",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 0.626
+  },
+  {
+   "file": "41.m4a",
+   "text": "깨끗이 치웁니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 1.089
+  },
+  {
+   "file": "42.m4a",
+   "text": "올리기부터 치우기까지, 이 순서대로 하면 됩니다.",
+   "voice": "F1",
+   "speed": 1.08,
+   "seconds": 2.94
+  }
+ ]
+}

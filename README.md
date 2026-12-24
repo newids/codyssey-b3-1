@@ -16,6 +16,22 @@ AWS 서울 리전(ap-northeast-2)에 VPC → Public Subnet → Internet Gateway 
 
 수행 과정 문서: [`docs/guide/00-수행-가이드.md`](docs/guide/00-수행-가이드.md) · 학습 Q&A: [`docs/qa/문제와-답변.md`](docs/qa/문제와-답변.md) · 평가항목 답변서: [`docs/qa/평가항목-답변서.md`](docs/qa/평가항목-답변서.md)
 
+### 시연 자료
+
+| 자료 | 여는 법 |
+|---|---|
+| 평가 시연 재생기 | [웹에서 보기](https://newids.github.io/codyssey-b3-1/demo/player/) 또는 [`demo/player/index.html`](demo/player/index.html)을 브라우저로 연다. 평가 질문 17개를 하나씩 재생한다. Space 재생/멈춤, ← → 단계 이동, Enter 다음 질문, N 나레이션, M 음악·효과음 |
+| 영상 플레이어 | [웹에서 보기](https://newids.github.io/codyssey-b3-1/demo/film/) 또는 [`demo/film/index.html`](demo/film/index.html)을 브라우저로 연다. 준비부터 정리까지 약 2분 30초. Space 재생/멈춤, ← → 장면 이동, M 소리 끄기 |
+| 영상 파일 | [`walkthrough.mp4`](https://newids.github.io/codyssey-b3-1/demo/film/walkthrough.mp4) |
+
+- 두 자료의 실행 결과는 **실제 AWS 실행이 아니다**. `scripts/` 를 가짜 `aws` 로 돌린 모의 실행이거나 가이드의 예상 출력이며, 화면에 그렇게 표시된다. 실제 근거는 §3 과 `docs/screenshots/` 이다.
+- 재생기의 "실제 증빙" 칸은 `docs/screenshots/` 에 정해진 이름의 파일이 생기면 자동으로 보여 준다.
+- `walkthrough.mp4` 는 저장소에 넣지 않는다. `main` 에 푸시하면 GitHub Actions(`.github/workflows/pages.yml`)가 녹화해 GitHub Pages 에 배포하고, 영상 내용이 그대로면 전에 녹화한 파일을 쓴다.
+- 다시 만들기: `python3 demo/player/build_player.py`, `python3 demo/film/build_film.py`. 영상 파일은 `python3 demo/film/record_film.py` (Playwright, numpy, ffmpeg 필요, `--audio` 를 붙이면 소리만 교체).
+- 나레이션은 공개 모델 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3)(OpenRAIL-M)으로 만든 **AI 음성**이다. 배경 음악과 효과음은 외부 음원 없이 `demo/sound/synth.py` 로 합성했다. 브라우저가 자동 재생을 막으면 재생 버튼을 한 번 누른다.
+- 직접 설명하면서 시연할 때는 재생기의 "나레이션"을 끄고 "질문마다 멈춤"을 켠다.
+- 모션 그래픽의 장면 연출은 [video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft)(Apache-2.0)의 레시피 8개를 참고해 새로 구현했다: typewriter-moves(소개), element-body-moves(권한), graze-face-tour(둘러보기), integration-hub-map(연결), glass-pill-dictation-typing(확인), list-stack-press(정리), word-relay-filmstrip(요약), vertical-word-roll-blur-cycle(끝).
+
 ## 2. 구성 요약
 
 | 항목 | 값 |

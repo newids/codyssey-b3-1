@@ -1,0 +1,147 @@
+"""시연 자료가 실제 스크립트, 평가항목 문서와 어긋나지 않는지 확인한다."""
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "demo" / name) for name in ("sim", "sound", "player", "film")]
+
+import importlib.util  # noqa: E402
+import re  # noqa: E402
+
+import build_film  # noqa: E402
+import build_player  # noqa: E402
+import fakebin  # noqa: E402
+from run import simulate  # noqa: E402
+
+
+class SimulationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sim = simulate()
+
+    def test_create_builds_required_network(self):
+        state = self.sim["create"]["calls"][-1]["state"]
+        for key in ("vpc", "subnet", "autoip", "attached", "route", "assoc", "sg", "ec2"):
+            self.assertTrue(state[key], key)
+
+    def test_only_web_is_open_to_everyone(self):
+        rules = self.sim["create"]["calls"][-1]["state"]["rules"]
+        self.assertEqual(rules, [[80, "0.0.0.0/0"], [22, fakebin.MY_IP + "/32"]])
+
+    def test_destroy_returns_to_empty_state(self):
+        self.assertEqual(self.sim["destroy"]["calls"][-1]["state"], self.sim["empty"])
+
+    def test_verify_and_leftover_scripts_pass(self):
+        self.assertIn("result : PASS (200 + 'OK')", self.sim["verify"]["out"])
+        self.assertIn("RESULT: CLEAN", self.sim["leftovers"]["out"])
+
+    def test_fake_aws_rejects_wrong_delete_order(self):
+        """VPC 안에 리소스가 남아 있으면 실제 AWS처럼 삭제를 거부한다."""
+        full = self.sim["create"]["calls"][-1]["state"]
+        for verb in ("delete-vpc", "delete-subnet", "delete-security-group", "detach-internet-gateway"):
+            with self.subTest(verb), self.assertRaisesRegex(fakebin.AwsError, "DependencyViolation"):
+                fakebin.mutate(verb, [], full)
+
+    def test_simulation_leaves_no_file_in_repository(self):
+        self.assertEqual(list((ROOT / "docs" / "screenshots").glob("verify-demo*")), [])
+        self.assertFalse((ROOT / ".b3-1-state.env").exists() and "demo" in (ROOT / ".b3-1-state.env").read_text())
+
+
+class PlayerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.chapters = [c for p in build_player.build() for c in p["chapters"]]
+
+    def test_every_evaluation_question_has_a_chapter(self):
+        self.assertEqual([c["id"] for c in self.chapters], list(build_player.read_questions()))
+        self.assertEqual(len(self.chapters), 17)
+
+    def test_every_output_is_labelled_as_not_real(self):
+        for chapter in self.chapters:
+            for step in chapter["steps"]:
+                if step["out"] and not step["cmd"].endswith("user-data.sh"):
+                    self.assertIn(step.get("src"), ("모의", "예상"), step["cap"])
+
+    def test_evidence_names_follow_the_guide(self):
+        guide = (ROOT / "docs" / "guide" / "00-수행-가이드.md").read_text(encoding="utf-8")
+        for name in {shot for c in self.chapters for shot in c["shots"]}:
+            self.assertIn(name, guide)
+
+
+def load(name, path):
+    """film 과 player 에 이름이 같은 narration.py 가 있어 경로로 읽는다."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / "demo" / path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class PlayerSoundTest(unittest.TestCase):
+    def test_every_step_has_one_narration(self):
+        script = build_player.narration.SCRIPT
+        self.assertEqual({c["id"]: len(c["steps"]) for p in build_player.build() for c in p["chapters"]},
+                         {chapter: len(texts) for chapter, texts in script.items()})
+
+    def test_sound_files_exist(self):
+        code = (ROOT / "demo/player/sound.js").read_text(encoding="utf-8") + (ROOT / "demo/player/template.html").read_text(encoding="utf-8")
+        names = set(re.findall(r"'(question|step|flow|ok|error|drop|music)'", code))
+        self.assertEqual(len(names), 7)
+        files = [name + ".m4a" for name in names] + ["voice/" + c["file"] for c in build_player.narration.clips().values()]
+        for name in files:
+            self.assertGreater((ROOT / "demo/player/sound" / name).stat().st_size, 1000, name)
+
+
+class FilmSoundTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.narration = load("film_narration", "film/narration.py")
+        code = (ROOT / "demo/film/scenes.js").read_text(encoding="utf-8").split("const LIST=[")[1]
+        cls.scenes = {name: float(length) for name, length in re.findall(r"name:'([^']+)'.*?\bdur:([\d.]+)", code)}
+
+    def starts(self):
+        names = list(self.scenes)
+        return {name: sum(self.scenes[n] for n in names[:i]) for i, name in enumerate(names)}
+
+    def test_narration_does_not_overlap(self):
+        self.assertEqual(len(self.narration.timeline(self.starts())), len(self.narration.SCRIPT))
+
+    def test_overlapping_narration_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "겹칩니다"):
+            self.narration.timeline(dict.fromkeys(self.scenes, 0.0))
+
+    def test_every_scene_speaks_within_its_length(self):
+        self.assertEqual(list(self.scenes), list(dict.fromkeys(scene for scene, _, _ in self.narration.SCRIPT)))
+        for (scene, at, text), clip in zip(self.narration.SCRIPT, self.narration.voice.load(self.narration.VOICE_DIR)):
+            self.assertLessEqual(at + clip["seconds"], self.scenes[scene], text)
+            self.assertTrue((self.narration.VOICE_DIR / clip["file"]).exists())
+
+
+@unittest.skipIf(importlib.util.find_spec("numpy") is None, "numpy 가 없으면 소리 합성은 확인하지 않는다")
+class SynthTest(unittest.TestCase):
+    def test_every_cue_makes_finite_sound(self):
+        import numpy as np
+        import synth
+        cues = (ROOT / "demo/film/cues.js").read_text(encoding="utf-8")
+        for kind in set(re.findall(r"'([a-z]+)'", cues)):
+            wave = synth.make_effect(kind, 3, np.random.default_rng(1))
+            self.assertTrue(np.isfinite(wave).all() and 0.05 < np.abs(wave).max() < 1.5, kind)
+
+    def test_music_is_lowered_while_speaking(self):
+        import synth
+        gain = synth.duck([(1.0, 2.0)], 4 * synth.RATE, 0.4)
+        self.assertAlmostEqual(gain[int(1.5 * synth.RATE)], 0.4)
+        self.assertEqual((gain[0], gain[-1]), (1.0, 1.0))
+
+
+class GeneratedFileTest(unittest.TestCase):
+    def test_player_is_up_to_date(self):
+        self.assertTrue(build_player.OUTPUT.read_text(encoding="utf-8") == build_player.render(), "build_player.py를 다시 실행하세요")
+
+    def test_film_is_up_to_date(self):
+        self.assertTrue(build_film.OUTPUT.read_text(encoding="utf-8") == build_film.render(), "build_film.py를 다시 실행하세요")
+
+
+if __name__ == "__main__":
+    unittest.main()

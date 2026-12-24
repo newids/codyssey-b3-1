@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>B3-1 평가 시연 재생기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bar:light-dark(#063d2e,#06261d);--bg:light-dark(#fff,#0b1412);--zone:light-dark(#eef5f1,#12201c);--cell:light-dark(#fff,#0b1412);
+--ink:light-dark(#0c1a17,#e9f3ef);--mute:light-dark(#4c625b,#9db5ad);--line:light-dark(#bfd3ca,#30473f);
+--main:light-dark(#00714d,#5fd3a6);--mainT:light-dark(#cfeadd,#17473a);
+--red:light-dark(#b8173a,#ff8a9d);--redT:light-dark(#fde0e5,#4d1c28);
+--time:light-dark(#8a4b00,#f2b661);--timeT:light-dark(#fdeacb,#46320f);
+--sans:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:"IBM Plex Mono",Menlo,Consolas,"IBM Plex Sans KR",monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);word-break:keep-all;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;border-radius:8px}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+h1,h2,p{margin:0}
+#app{min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
+header{background:var(--bar);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 24px}
+header h1{font-size:20px;line-height:1.2;margin-right:auto}
+header :focus-visible{outline-color:#fff}
+#progs{display:flex;flex-wrap:wrap;gap:6px}
+#progs button{padding:0 14px;border:1px solid #ffffff70;font-weight:500}
+#progs button[aria-pressed=true]{background:#fff;color:#063d2e;font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,34fr) minmax(0,66fr);--tone:var(--main);--toneT:var(--mainT)}
+main.red{--tone:var(--red);--toneT:var(--redT)}main.time{--tone:var(--time);--toneT:var(--timeT)}
+/* 왼쪽: 질문, 명령, 증빙 */
+#left{background:var(--zone);padding:16px 24px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+#q b{display:block;color:var(--main);font-size:16px}
+#q p{font-size:19px;font-weight:600;line-height:1.45}
+#cmd{background:#0c1a17;color:#e9f3ef;border-radius:12px;padding:16px 18px;font:15px/1.55 var(--mono)}
+#cmd .line{white-space:pre-wrap;font-weight:600}
+#cmd .line::before{content:"$ ";color:#8fb3a6;font-weight:400}
+#steps{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+#steps button{width:100%;min-height:36px;padding:5px 12px 5px 40px;text-align:left;line-height:1.35;color:var(--mute);position:relative}
+#steps button::before{content:attr(data-step);position:absolute;left:8px;top:50%;translate:0 -50%;width:24px;height:24px;border-radius:12px;background:var(--line);color:var(--ink);font:600 14px/24px var(--mono);text-align:center}
+#steps button:hover{background:var(--cell)}#steps .done::before{background:var(--mainT)}
+#steps [aria-current=true]{color:var(--ink);font-weight:700;background:var(--cell)}#steps [aria-current=true]::before{background:var(--tone);color:var(--bg)}
+#ev{margin-top:auto}
+#cmd .out{white-space:pre-wrap;color:#8fe3c0;margin-top:8px}
+#cmd.bad .out{color:#ff9dad}
+#src{display:inline-block;margin-top:10px;font:500 14px/1.4 var(--sans);color:#f2b661}
+#src:empty{display:none}
+#ev h2{font-size:16px;line-height:1.4;margin-bottom:8px}
+#ev ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ev li{border:1px solid var(--line);border-radius:10px;background:var(--cell);overflow:hidden}
+#ev li.no{border-style:dashed;padding:5px 10px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ev li button{display:block;width:100%;padding:0;border-radius:0}
+#ev img{display:block;width:100%;height:92px;object-fit:cover;object-position:top left}
+#ev span{display:block;font-size:14px;padding:6px 10px;text-align:left}
+#ev ul.row{grid-template-columns:repeat(4,minmax(0,1fr))}#ev .row span{display:none}
+#ev p{font-size:15px;color:var(--mute)}#ev a{color:var(--main)}
+/* 오른쪽: 설명과 무대 */
+#right{padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+#cap{min-height:104px}
+#text{font-size:28px;font-weight:700;line-height:1.3;color:var(--tone)}
+#why{font-size:19px;line-height:1.5;margin-top:4px;max-width:46em}
+#stage{flex:1;min-height:0;display:grid;background:var(--zone);border-radius:16px;overflow:hidden}
+#stage svg{width:100%;height:100%;min-height:0;display:block}
+svg text{fill:var(--ink);font-family:var(--sans);text-anchor:middle}
+svg .t{font-size:19px;font-weight:700}svg .s{font-size:14.5px;fill:var(--mute);font-family:var(--mono)}
+svg .zl{font-size:15px;font-weight:600;fill:var(--mute);text-anchor:start;paint-order:stroke;stroke:var(--zone);stroke-width:7px}
+.node,.zone,.edge{transition:opacity .45s}
+.node rect{fill:var(--cell);stroke:var(--line);stroke-width:2;transition:fill .35s,stroke .35s}
+.zone rect{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:8 6;transition:stroke .35s,fill .35s}
+.off{opacity:.3}.node.off rect{fill:none;stroke-dasharray:6 6}
+.node.hot rect{fill:var(--toneT);stroke:var(--tone);stroke-width:3.5}
+.zone.hot rect{stroke:var(--tone);stroke-width:3.5}.zone.hot .zl{fill:var(--tone)}
+.edge{fill:none;stroke:var(--line);stroke-width:3}
+.edge.off{opacity:0}.edge.run{stroke:var(--tone)}
+#pk{fill:var(--tone);stroke:var(--cell);stroke-width:4}
+#mark text{fill:var(--bg);font-size:16px;font-weight:700}#mark rect{fill:var(--tone)}
+#grid{align-self:center;padding:24px;width:100%}
+table{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:19px;line-height:1.4}
+th{text-align:left;font-size:15px;font-weight:500;color:var(--mute);padding:0 18px}
+td{background:var(--cell);padding:15px 18px;border-block:1px solid var(--line);transition:background .35s,opacity .35s}
+td:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px;font-weight:700}
+td:last-child{border-right:1px solid var(--line);border-radius:0 10px 10px 0}
+tr.on td{background:var(--toneT);border-color:var(--tone)}
+tr.dim td{opacity:.42}
+footer{background:var(--bg);border-top:1px solid var(--line);padding:10px 24px 12px;display:grid;gap:8px}
+#time{display:flex;gap:6px}
+#time button{flex:1 1 0;font-size:15px;color:var(--mute);line-height:1.3}
+#time button[aria-current=true]{color:var(--ink);font-weight:700}
+#time i{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:5px}
+#time u{display:block;height:8px;background:var(--main);width:0}
+#ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#ctl button{border:1px solid var(--line);padding:0 14px;font-size:15px;font-weight:500}
+#ctl #play{background:var(--main);color:var(--bg);border-color:var(--main);min-width:108px;font-weight:700}
+#ctl button[aria-pressed=true]{background:var(--mainT);border-color:var(--main)}
+#count{margin-left:auto;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+dialog{border:0;border-radius:14px;padding:16px;max-width:94vw;max-height:94vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000b}dialog img{display:block;max-width:100%;max-height:78vh;margin-top:10px}
+dialog button{border:1px solid var(--line);padding:0 14px;float:right}
+@media(min-width:1000px) and (min-height:640px){#app{height:100%}main,#left,#right{min-height:0}}
+@media(min-width:1000px) and (max-height:800px){#cap{min-height:88px}#text{font-size:24px}#why{font-size:17px}#left,#right{padding-block:14px;gap:12px}#left{gap:10px}#steps button{min-height:30px;padding-block:2px;font-size:15px}#cmd{padding:12px 16px;font-size:14px}td{padding-block:10px}table{font-size:17px}#ev img{height:64px}#q p{font-size:17px}}
+@media(max-width:999px){main{grid-template-columns:minmax(0,1fr)}#right{order:-1}#stage{min-height:300px}footer{position:sticky;bottom:0}header,#left,#right,footer{padding-inline:16px}}
+@media(max-width:620px){#stage svg{height:auto}svg .t{font-size:17px}svg .s{font-size:13px}#text{font-size:22px}#why{font-size:16px}#cap{min-height:112px}#grid{padding:10px}table{font-size:15px}td,th{padding:10px 8px}th{font-size:14px}
+#ctl button{padding:0 10px;font-size:14px}#ctl #play{min-width:84px}.xs{display:none}#ev ul,#ev ul.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1>B3-1 평가 시연 재생기</h1><nav id="progs" aria-label="평가항목 선택"></nav></header>
+<main>
+ <section id="left" aria-label="질문과 근거">
+  <div id="q"><b></b><p></p></div>
+  <ol id="steps" aria-label="이 질문의 단계"></ol>
+  <div id="cmd"><div class="line"></div><div class="out"></div><span id="src"></span></div>
+  <div id="ev"><h2>실제 증빙</h2><div></div></div>
+ </section>
+ <section id="right" aria-label="설명과 구성도">
+  <div id="cap" aria-live="polite"><p id="text"></p><p id="why"></p></div>
+  <div id="stage"></div>
+ </section>
+</main>
+<footer>
+ <div id="time" role="group" aria-label="질문 선택"></div>
+ <div id="ctl">
+  <button id="play">재생</button><button id="prev">이전</button><button id="next">다음</button>
+  <button id="nextq">다음 질문</button>
+  <button id="hold" class="xs" aria-pressed="false" title="질문 하나가 끝날 때마다 멈춥니다">질문마다 멈춤</button>
+  <button id="speed" class="xs" aria-label="재생 속도">속도 1배</button><button id="voice" aria-pressed="true" title="AI 음성이 단계마다 설명을 읽습니다 (N)">나레이션</button><button id="music" class="xs" aria-pressed="true" title="배경 음악과 효과음 (M)">음악·효과음</button><button id="fs" class="xs">전체 화면</button>
+  <span id="count"></span>
+ </div>
+</footer>
+</div>
+<dialog id="big"><button>닫기</button><b></b><img alt=""></dialog>
+<script>
+{
+const DATA=[{"name":"항목 1","title":"구성 확인","chapters":[{"id":"1-1","shots":["03-vpc-resource-map.png","04-route-table.png"],"steps":[{"cap":"루트가 아닌 IAM 사용자로 시작합니다","why":"호출자가 b3-1-operator인지 먼저 확인합니다. 루트면 스크립트가 멈춥니다.","cmd":"aws sts get-caller-identity","out":"  arn:aws:iam::<계정ID>:user/b3-1-operator","src":"모의","state":{"vpc":0,"subnet":0,"autoip":0,"igw":0,"attached":0,"rt":0,"route":0,"assoc":0,"sg":0,"rules":[],"key":0,"ec2":0,"ebs":0},"hot":["iam"],"flow":"api","voice":{"name":"1-1-1","seconds":5.796}},{"cap":"VPC: 격리된 내 네트워크","why":"10.0.0.0/16 대역을 서울 리전에 만듭니다. 아직 밖과 이어지지 않았습니다.","cmd":"aws ec2 create-vpc --cidr-block 10.0.0.0/16","out":"  vpc-demo","src":"모의","state":{"vpc":1,"subnet":0,"autoip":0,"igw":0,"attached":0,"rt":0,"route":0,"assoc":0,"sg":0,"rules":[],"key":0,"ec2":0,"ebs":0},"hot":["vpc"],"voice":{"name":"1-1-2","seconds":4.914}},{"cap":"Public Subnet: 10.0.1.0/24","why":"퍼블릭 IP 자동 할당을 켭니다. 끄면 인스턴스에 접속할 주소가 없습니다.","cmd":"aws ec2 modify-subnet-attribute --map-public-ip-on-launch","out":"  subnet-demo","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":0,"attached":0,"rt":0,"route":0,"assoc":0,"sg":0,"rules":[],"key":0,"ec2":0,"ebs":0},"hot":["subnet"],"voice":{"name":"1-1-3","seconds":6.071}},{"cap":"Internet Gateway: 인터넷과 만나는 문","why":"만든 뒤 VPC에 붙여야(attach) 동작합니다.","cmd":"aws ec2 attach-internet-gateway","out":"  igw-demo","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":0,"route":0,"assoc":0,"sg":0,"rules":[],"key":0,"ec2":0,"ebs":0},"hot":["igw"],"voice":{"name":"1-1-4","seconds":5.336}},{"cap":"Route Table: 0.0.0.0/0 → IGW","why":"기본 경로를 넣고 서브넷에 직접 연결합니다. 이 경로가 서브넷을 퍼블릭으로 만듭니다.","cmd":"aws ec2 create-route --destination-cidr-block 0.0.0.0/0 --gateway-id igw-demo","out":"  rtb-demo","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":0,"rules":[],"key":0,"ec2":0,"ebs":0},"hot":["rt"],"voice":{"name":"1-1-5","seconds":6.605}}],"question":"VPC, Public Subnet, Internet Gateway, Route Table(0.0.0.0/0 → IGW)이 구성되어 있는가?"},{"id":"1-2","shots":["06-ec2-running.png","07-ssh-internal-check.png"],"steps":[{"cap":"EC2를 서브넷 안에 띄웁니다","why":"t2.micro, Ubuntu 24.04, 8GiB. 첫 부팅 때 user-data가 Nginx를 설치합니다.","cmd":"aws ec2 run-instances --instance-type t2.micro --user-data file://user-data.sh","out":"  i-demo (AMI ami-demo)","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2","ebs"],"voice":{"name":"1-2-1","seconds":5.595}},{"cap":"SSH로 들어갑니다","why":"키 파일과 허용된 내 IP, 둘 다 맞아야 접속됩니다.","cmd":"ssh -i b3-1-key.pem ubuntu@203.0.113.10","out":"ubuntu@ip-10-0-1-x:~$","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["me","sg","ec2"],"flow":"ssh","voice":{"name":"1-2-2","seconds":5.412}},{"cap":"웹 서버가 실행 중입니다","why":"active면 Nginx 프로세스가 살아 있습니다.","cmd":"systemctl is-active nginx","out":"active","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2"],"voice":{"name":"1-2-3","seconds":4.966}},{"cap":"안에서 부르면 200","why":"서버 자체는 정상입니다. 밖에서 안 되면 네트워크를 의심하면 됩니다.","cmd":"curl -I http://localhost","out":"HTTP/1.1 200 OK\nServer: nginx","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2"],"voice":{"name":"1-2-4","seconds":5.119}},{"cap":"안에서 바깥 인터넷도 됩니다","why":"나가는 패킷은 라우트 테이블을 보고 IGW로 나갑니다.","cmd":"curl -I https://example.com","out":"HTTP/2 200","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2","rt","igw"],"flow":"out","voice":{"name":"1-2-5","seconds":7.061}}],"question":"EC2에 SSH로 접속 가능하며, 웹 서버가 실행 중인가?"},{"id":"1-3","shots":["05-security-group-inbound.png"],"steps":[{"cap":"인바운드 규칙은 두 줄뿐입니다","why":"80은 누구나, 22는 내 IP 한 개(/32)만 허용합니다.","cmd":"scripts/create-infra.sh   # 5/7 Security Group","out":"80   0.0.0.0/0\n22   198.51.100.7/32","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["sg"],"voice":{"name":"1-3-1","seconds":6.219}},{"cap":"80번: 누구나 통과","why":"웹 서비스 포트라서 0.0.0.0/0으로 엽니다.","cmd":"nc -vz 203.0.113.10 80","out":"succeeded","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user","sg"],"flow":"http","voice":{"name":"1-3-2","seconds":2.961}},{"cap":"22번: 내 IP는 통과","why":"출발지가 198.51.100.7/32와 일치합니다.","cmd":"nc -vz 203.0.113.10 22","out":"succeeded","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["me","sg"],"flow":"ssh","voice":{"name":"1-3-3","seconds":3.376}},{"cap":"22번: 다른 IP는 버려집니다","why":"거절 응답도 없습니다. 상대는 timeout만 봅니다.","cmd":"nc -vz -w 5 203.0.113.10 22   # 다른 네트워크","out":"Operation timed out","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user","sg"],"flow":"blocked","tone":"red","voice":{"name":"1-3-4","seconds":5.686}}],"question":"보안 그룹 인바운드가 필요 포트만 허용하며, SSH(22)가 특정 IP로 제한되어 있는가?"},{"id":"1-4","shots":["08-external-health.png","09-external-browser.png"],"steps":[{"cap":"선택한 방식은 (B) GET /health","why":"AWS 밖에서 부릅니다. 상태 코드와 본문을 스크립트가 판정합니다.","cmd":"scripts/verify.sh 203.0.113.10","out":"(B) GET http://203.0.113.10/health","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user"],"flow":"http","voice":{"name":"1-4-1","seconds":5.478}},{"cap":"200과 OK가 모두 맞아야 통과","why":"둘 중 하나라도 다르면 FAIL입니다.","cmd":"scripts/verify.sh 203.0.113.10","out":"status : 200\nbody   : OK\nresult : PASS (200 + 'OK')","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user","ec2"],"flow":"reply","voice":{"name":"1-4-2","seconds":5.954}},{"cap":"(A) 첫 화면도 확인합니다","why":"브라우저 화면은 보조 증빙으로 함께 남깁니다.","cmd":"scripts/verify.sh 203.0.113.10","out":"HTTP/1.1 200 OK\nServer: nginx\nContent-Type: text/html\nstatus : 200\nresult : PASS","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user","ec2"],"flow":"reply","voice":{"name":"1-4-3","seconds":4.274}}],"question":"외부 접속이 다음 중 한 가지 방식으로 검증되는가? (A) 브라우저 http://<퍼블릭IP> 접속 시 페이지 정상 로딩 / (B) GET /health 호출 시 200 및 고정 응답 확인"},{"id":"1-5","shots":["10-ec2-terminated.png","11-no-volumes-eips.png","12-vpc-deleted.png","13-check-leftovers.png"],"steps":[{"cap":"EC2를 종료하고 EBS를 확인합니다","why":"Stop이 아니라 Terminate입니다. 루트 볼륨은 함께 지워집니다.","cmd":"scripts/destroy-infra.sh","out":"EC2 terminate: i-demo\nshutting-down\n  terminated\nEBS 볼륨 잔여 없음","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":0,"ebs":0},"hot":["ec2","ebs"],"tone":"red","voice":{"name":"1-5-1","seconds":4.513}},{"cap":"Elastic IP: 만들지 않았어도 0건","why":"안 만든 항목도 조회 결과 0건을 근거로 남깁니다.","cmd":"aws ec2 describe-addresses","out":"(없음)","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":0,"ebs":0},"hot":[],"voice":{"name":"1-5-2","seconds":5.522}},{"cap":"Internet Gateway: 떼고 지웁니다","why":"붙어 있으면 지울 수 없습니다. detach가 먼저입니다.","cmd":"aws ec2 detach-internet-gateway\naws ec2 delete-internet-gateway","out":"","src":"모의","state":{"vpc":1,"subnet":1,"autoip":1,"igw":0,"attached":0,"rt":1,"route":0,"assoc":1,"sg":0,"rules":[],"key":1,"ec2":0,"ebs":0},"hot":["igw"],"tone":"red","voice":{"name":"1-5-3","seconds":4.442}},{"cap":"서브넷, 라우트 테이블, VPC 순서로","why":"VPC 안이 비어야 VPC가 지워집니다. 만든 순서의 반대입니다.","cmd":"aws ec2 delete-vpc","out":"","src":"모의","state":{"vpc":0,"subnet":0,"autoip":0,"igw":0,"attached":0,"rt":0,"route":0,"assoc":0,"sg":0,"rules":[],"key":1,"ec2":0,"ebs":0},"hot":["vpc"],"tone":"red","voice":{"name":"1-5-4","seconds":4.756}},{"cap":"남은 리소스 0건","why":"검사 스크립트가 모든 항목에서 0을 냈습니다.","cmd":"scripts/check-leftovers.sh","out":"EC2 (not terminated)  0\nEBS volumes           0\nElastic IPs           0\nInternet gateways     0\nVPCs (non-default)    0\nRESULT: CLEAN","src":"모의","state":{"vpc":0,"subnet":0,"autoip":0,"igw":0,"attached":0,"rt":0,"route":0,"assoc":0,"sg":0,"rules":[],"key":0,"ec2":0,"ebs":0},"hot":[],"voice":{"name":"1-5-5","seconds":4.77}}],"question":"리소스 정리 체크리스트에서 최소 5종(EC2/EBS/EIP/IGW/VPC) 정리 완료를 확인할 수 있는가?"}]},{"name":"항목 2","title":"내 구성 설명","chapters":[{"id":"2-1","shots":[],"steps":[{"cap":"사용자의 요청이 IGW에 도착합니다","why":"IGW가 퍼블릭 IP를 인스턴스의 사설 IP 10.0.1.x로 1:1 변환합니다.","cmd":"curl http://203.0.113.10/health","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user","igw"],"flow":"http","voice":{"name":"2-1-1","seconds":6.682}},{"cap":"Public Subnet 앞에서 SG가 검사합니다","why":"TCP 80, 소스 0.0.0.0/0. 허용 규칙과 맞아 통과합니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["subnet","sg"],"flow":"http","voice":{"name":"2-1-2","seconds":5.858}},{"cap":"EC2의 Nginx가 응답합니다","why":"/health는 200과 OK를 돌려주도록 설정했습니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2"],"flow":"reply","voice":{"name":"2-1-3","seconds":5.162}},{"cap":"응답은 규칙 없이 나갑니다","why":"SG는 Stateful이라 들어온 연결의 응답을 기억합니다. 나갈 때는 0.0.0.0/0 → igw 경로를 탑니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["rt","igw"],"flow":"out","voice":{"name":"2-1-4","seconds":5.811}}],"question":"외부 → IGW → Subnet → EC2로 이어지는 네트워크 흐름을 다이어그램 기준으로 설명할 수 있는가?"},{"id":"2-2","shots":["05-security-group-inbound.png"],"steps":[{"cap":"기준: 누가, 왜 써야 하나","why":"이 질문에 답이 있는 포트만 엽니다.","cmd":"","out":"","scene":"table","head":["포트","판단","소스","이유"],"rows":[["80 HTTP","허용","0.0.0.0/0","서비스 포트, 누구나 써야 함"],["22 SSH","허용","내 IP/32","운영 포트, 나만 쓰면 됨"],["443 HTTPS","미허용","","인증서가 아직 없음"],["3306, 5432 DB","미허용","","DB 서버가 없음"],["0-65535 전체","미허용","","미션 금지, 공격면이 가장 커짐"]],"on":null,"voice":{"name":"2-2-1","seconds":4.629}},{"cap":"허용한 포트는 두 개","why":"80은 모두에게, 22는 나에게만 필요합니다.","cmd":"","out":"","scene":"table","head":["포트","판단","소스","이유"],"rows":[["80 HTTP","허용","0.0.0.0/0","서비스 포트, 누구나 써야 함"],["22 SSH","허용","내 IP/32","운영 포트, 나만 쓰면 됨"],["443 HTTPS","미허용","","인증서가 아직 없음"],["3306, 5432 DB","미허용","","DB 서버가 없음"],["0-65535 전체","미허용","","미션 금지, 공격면이 가장 커짐"]],"on":[0,1],"voice":{"name":"2-2-2","seconds":5.341}},{"cap":"답이 없는 포트는 닫습니다","why":"443은 HTTPS를 적용할 때만 추가합니다.","cmd":"","out":"","scene":"table","head":["포트","판단","소스","이유"],"rows":[["80 HTTP","허용","0.0.0.0/0","서비스 포트, 누구나 써야 함"],["22 SSH","허용","내 IP/32","운영 포트, 나만 쓰면 됨"],["443 HTTPS","미허용","","인증서가 아직 없음"],["3306, 5432 DB","미허용","","DB 서버가 없음"],["0-65535 전체","미허용","","미션 금지, 공격면이 가장 커짐"]],"on":[2,3,4],"voice":{"name":"2-2-3","seconds":5.253}}],"question":"보안 그룹 규칙을 어떤 기준으로 최소화했는지(허용/미허용 포트) 설명할 수 있는가?"},{"id":"2-3","shots":["08-external-health.png"],"steps":[{"cap":"(B) /health를 골랐습니다","why":"사람 눈 대신 curl이 상태 코드와 본문을 판정하므로 같은 검사를 반복하기 쉽습니다.","cmd":"curl -i http://203.0.113.10/health","out":"HTTP/1.1 200 OK\n\nOK","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user","ec2"],"flow":"reply","voice":{"name":"2-3-1","seconds":6.259}},{"cap":"서버: /health 응답을 고정","why":"user-data가 Nginx 설치부터 설정까지 첫 부팅에 끝냅니다.","cmd":"scripts/user-data.sh","out":"location = /health {\n  return 200 \"OK\\n\";\n}","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2"],"voice":{"name":"2-3-2","seconds":5.582}},{"cap":"네트워크: 길 세 가지를 확보","why":"SG 80 허용, 퍼블릭 IP 자동 할당, 0.0.0.0/0 → igw 경로입니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["igw","rt","subnet","sg"],"flow":"http","voice":{"name":"2-3-3","seconds":6.097}}],"question":"외부 접속 검증을 A 또는 B 중 무엇으로 선택했고, 그 선택을 위해 무엇을 어떻게 구성했는지 설명할 수 있는가?"},{"id":"2-4","shots":["13-check-leftovers.png"],"steps":[{"cap":"네 겹으로 추적합니다","why":"하나를 놓쳐도 다음 기준에서 걸립니다.","cmd":"","out":"","scene":"table","head":["기준","값","쓰임"],"rows":[["이름","Name=b3-1-*","콘솔에서 바로 알아봄"],["태그","Project=codyssey-b3-1","검사 스크립트가 잔여를 찾음"],["상태 파일",".b3-1-state.env","만든 ID를 읽어 역순 삭제"],["체크리스트","cleanup-checklist.md","리소스마다 근거를 기록"]],"on":null,"voice":{"name":"2-4-1","seconds":4.762}},{"cap":"이름과 태그로 찾습니다","why":"볼륨까지 모든 리소스에 같은 태그를 붙였습니다.","cmd":"aws ec2 describe-tags --filters Name=value,Values=codyssey-b3-1","out":"","scene":"table","head":["기준","값","쓰임"],"rows":[["이름","Name=b3-1-*","콘솔에서 바로 알아봄"],["태그","Project=codyssey-b3-1","검사 스크립트가 잔여를 찾음"],["상태 파일",".b3-1-state.env","만든 ID를 읽어 역순 삭제"],["체크리스트","cleanup-checklist.md","리소스마다 근거를 기록"]],"on":[0,1],"voice":{"name":"2-4-2","seconds":5.487}},{"cap":"상태 파일로 지우고 체크리스트로 증명합니다","why":"근거가 없는 체크는 체크로 치지 않습니다.","cmd":"scripts/destroy-infra.sh","out":"","scene":"table","head":["기준","값","쓰임"],"rows":[["이름","Name=b3-1-*","콘솔에서 바로 알아봄"],["태그","Project=codyssey-b3-1","검사 스크립트가 잔여를 찾음"],["상태 파일",".b3-1-state.env","만든 ID를 읽어 역순 삭제"],["체크리스트","cleanup-checklist.md","리소스마다 근거를 기록"]],"on":[2,3],"voice":{"name":"2-4-3","seconds":6.221}}],"question":"실습 리소스를 추적/정리하기 위해 어떤 기준(태그, 이름 규칙, 체크리스트)을 사용했는지 설명할 수 있는가?"}]},{"name":"항목 3","title":"원리 설명","chapters":[{"id":"3-1","shots":["04-route-table.png"],"steps":[{"cap":"기본 라우트는 VPC 안만 압니다","why":"10.0.0.0/16 → local만 있으면 밖으로 가는 패킷은 갈 곳이 없습니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":0,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["rt"],"flow":"lost","tone":"red","voice":{"name":"3-1-1","seconds":5.813}},{"cap":"응답도 못 나갑니다","why":"퍼블릭 IP가 있어도 외부 접속과 apt가 모두 timeout 납니다.","cmd":"curl -I https://example.com","out":"Connection timed out","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":0,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2","rt"],"flow":"lost","tone":"red","voice":{"name":"3-1-2","seconds":5.178}},{"cap":"0.0.0.0/0 → IGW가 기본 출구입니다","why":"VPC 밖은 전부 IGW로 보냅니다. 이름과 상관없이 이 경로가 퍼블릭 서브넷을 만듭니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["rt","igw"],"flow":"out","voice":{"name":"3-1-3","seconds":6.077}}],"question":"Public Subnet Route Table의 기본 경로(0.0.0.0/0 → IGW)가 필요한 이유를 설명할 수 있는가?"},{"id":"3-2","shots":["01-iam-user-policy.png"],"steps":[{"cap":"SG는 패킷, IAM은 API 호출","why":"막는 대상이 다르므로 서로를 대신할 수 없습니다.","cmd":"","out":"","scene":"table","head":["","Security Group","IAM"],"rows":[["막는 대상","네트워크 패킷","AWS API 호출"],["질문","누가 어느 포트로 접속하나","누가 무엇을 만들고 지우나"],["적용 위치","인스턴스의 ENI","사용자, Role"],["이 과제","22번은 내 IP만","서울 리전, micro 타입만"]],"on":null,"voice":{"name":"3-2-1","seconds":5.687}},{"cap":"SG: 서버로 들어오는 길목","why":"연결할 포트와 출발지를 봅니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["sg"],"flow":"http","voice":{"name":"3-2-2","seconds":4.651}},{"cap":"IAM: AWS를 조작하는 길목","why":"NAT, ELB, RDS, S3는 명시적으로 거부했습니다.","cmd":"aws rds describe-db-instances","out":"AccessDenied","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["iam"],"flow":"api","voice":{"name":"3-2-3","seconds":6.755}},{"cap":"최소 권한은 피해 범위를 줄입니다","why":"키가 새도 서울 리전의 micro 인스턴스와 네트워크로 한정됩니다.","cmd":"","out":"","scene":"table","head":["","Security Group","IAM"],"rows":[["막는 대상","네트워크 패킷","AWS API 호출"],["질문","누가 어느 포트로 접속하나","누가 무엇을 만들고 지우나"],["적용 위치","인스턴스의 ENI","사용자, Role"],["이 과제","22번은 내 IP만","서울 리전, micro 타입만"]],"on":[3],"voice":{"name":"3-2-4","seconds":6.848}}],"question":"Security Group과 IAM의 책임 범위 차이를 설명하고, 최소 권한이 왜 필요한지 설명할 수 있는가?"},{"id":"3-3","shots":["05-security-group-inbound.png"],"steps":[{"cap":"22번을 모두에게 열면","why":"전 세계 스캐너가 비밀번호와 취약점을 시도합니다. SSH는 서버 장악, DB는 데이터 유출로 이어집니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"0.0.0.0/0"]],"key":1,"ec2":1,"ebs":1},"hot":["user","sg","ec2"],"flow":"attack","tone":"red","voice":{"name":"3-3-1","seconds":6.685}},{"cap":"SSH 대안: 내 IP/32와 키 인증","why":"198.51.100.7/32만 허용합니다. SSM Session Manager를 쓰면 22번을 아예 닫을 수 있습니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["me","sg"],"flow":"ssh","voice":{"name":"3-3-2","seconds":6.485}},{"cap":"DB 대안: 프라이빗 서브넷","why":"소스를 IP 대신 웹 서버의 SG로 지정합니다.","cmd":"","out":"","scene":"table","head":["대상","열어 두면","대안"],"rows":[["SSH 22","서버 장악","내 IP/32, 키 인증, Session Manager"],["DB 3306, 5432","데이터 유출","프라이빗 서브넷, 웹 서버 SG만 허용"]],"on":[1],"voice":{"name":"3-3-3","seconds":6.035}}],"question":"SSH(22) 또는 DB 포트를 0.0.0.0/0로 열면 안 되는 이유와 대안을 설명할 수 있는가?"},{"id":"3-4","shots":[],"doc":"docs/troubleshooting.md","steps":[{"cap":"검증 없이 고치면 원인을 모릅니다","why":"증상만 사라지면 같은 문제가 다시 옵니다. 그래서 순서를 지켰습니다.","cmd":"","out":"","scene":"table","head":["단계","하는 일","이유"],"rows":[["1 증상","timeout인가 refused인가","조사 범위를 먼저 좁힘"],["2 가설","라우팅, SG, IP, 프로세스","계층별로 하나씩"],["3 검증","describe-*, ss -ltnp, error.log","명령 출력으로 참과 거짓 판정"],["4 조치","한 번에 하나만 변경","무엇이 고쳤는지 남음"],["5 재확인","같은 명령을 다시 실행","바뀐 결과가 증빙"]],"on":null,"voice":{"name":"3-4-1","seconds":5.36}},{"cap":"증상으로 범위를 좁힙니다","why":"timed out은 패킷이 버려진 것, refused는 서버까지 갔지만 프로세스가 없는 것입니다.","cmd":"","out":"","scene":"table","head":["단계","하는 일","이유"],"rows":[["1 증상","timeout인가 refused인가","조사 범위를 먼저 좁힘"],["2 가설","라우팅, SG, IP, 프로세스","계층별로 하나씩"],["3 검증","describe-*, ss -ltnp, error.log","명령 출력으로 참과 거짓 판정"],["4 조치","한 번에 하나만 변경","무엇이 고쳤는지 남음"],["5 재확인","같은 명령을 다시 실행","바뀐 결과가 증빙"]],"on":[0,1],"voice":{"name":"3-4-2","seconds":6.603}},{"cap":"출력으로 판정하고 다시 확인합니다","why":"같은 명령의 전후 결과를 보고서에 남깁니다.","cmd":"","out":"","scene":"table","head":["단계","하는 일","이유"],"rows":[["1 증상","timeout인가 refused인가","조사 범위를 먼저 좁힘"],["2 가설","라우팅, SG, IP, 프로세스","계층별로 하나씩"],["3 검증","describe-*, ss -ltnp, error.log","명령 출력으로 참과 거짓 판정"],["4 조치","한 번에 하나만 변경","무엇이 고쳤는지 남음"],["5 재확인","같은 명령을 다시 실행","바뀐 결과가 증빙"]],"on":[2,3,4],"voice":{"name":"3-4-3","seconds":6.974}}],"question":"트러블슈팅에서 가설 → 검증 순서를 유지한 이유와, 로그/근거를 어떻게 활용했는지 설명할 수 있는가?"}]},{"name":"항목 4","title":"상황 대처","chapters":[{"id":"4-1","shots":[],"steps":[{"cap":"먼저 증상을 나눕니다","why":"timeout이면 1~3번 네트워크, refused나 404면 4번 서버부터 봅니다.","cmd":"curl http://203.0.113.10/health","out":"Connection timed out","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["user"],"flow":"http","voice":{"name":"4-1-1","seconds":5.302}},{"cap":"1. 라우팅","why":"0.0.0.0/0 → igw 경로와 IGW attach 상태를 봅니다.","cmd":"aws ec2 describe-route-tables","out":"0.0.0.0/0  igw-demo\n10.0.0.0/16  local","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["igw","rt"],"voice":{"name":"4-1-2","seconds":5.164}},{"cap":"2. Security Group","why":"80 규칙이 있는지, 22의 소스가 지금 내 IP와 같은지 봅니다.","cmd":"aws ec2 describe-security-groups","out":"80  0.0.0.0/0\n22  198.51.100.7/32","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["sg"],"voice":{"name":"4-1-3","seconds":5.872}},{"cap":"3. 퍼블릭 IP와 DNS","why":"인스턴스를 껐다 켜면 IP가 바뀝니다. 접속 주소와 같은지 봅니다.","cmd":"aws ec2 describe-instances --query ...PublicIpAddress","out":"203.0.113.10","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["subnet","ec2"],"voice":{"name":"4-1-4","seconds":5.866}},{"cap":"4. 서버 프로세스와 로그","why":"Nginx가 80에서 듣는지 보고 error.log를 읽습니다.","cmd":"sudo ss -ltnp | grep :80","out":"LISTEN 0.0.0.0:80 nginx","src":"예상","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2"],"voice":{"name":"4-1-5","seconds":5.394}}],"question":"외부 접속이 안 될 때, 어떤 순서로 라우팅 → SG → 퍼블릭 IP/DNS → 서버 프로세스/로그를 점검하는지 설명할 수 있는가?"},{"id":"4-2","shots":["01-iam-user-policy.png"],"steps":[{"cap":"권한을 넓히지 않습니다","why":"거부된 액션 하나만 찾아 그것만 추가합니다.","cmd":"aws ec2 ...","out":"UnauthorizedOperation","src":"예상","tone":"red","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["iam"],"flow":"api","voice":{"name":"4-2-1","seconds":5.083}},{"cap":"무엇이 막혔는지 읽습니다","why":"인코딩된 메시지를 풀면 액션, 리소스, 막힌 조건이 나옵니다.","cmd":"aws sts decode-authorization-message","out":"","scene":"table","head":["순서","할 일","방법"],"rows":[["1","거부된 액션 확인","sts decode-authorization-message"],["2","기록에서 찾기","CloudTrail errorCode=AccessDenied"],["3","그 액션 하나만 추가","리전, 타입 조건을 함께"],["4","다시 시도","정책 버전으로 되돌리기 가능"]],"on":[0,1],"voice":{"name":"4-2-2","seconds":3.622}},{"cap":"하나만, 조건을 붙여 추가합니다","why":"AdministratorAccess로 우회하지 않습니다.","cmd":"","out":"","scene":"table","head":["순서","할 일","방법"],"rows":[["1","거부된 액션 확인","sts decode-authorization-message"],["2","기록에서 찾기","CloudTrail errorCode=AccessDenied"],["3","그 액션 하나만 추가","리전, 타입 조건을 함께"],["4","다시 시도","정책 버전으로 되돌리기 가능"]],"on":[2,3],"voice":{"name":"4-2-3","seconds":4.837}}],"question":"IAM 권한이 부족해 작업이 실패했다면, 권한을 무작정 올리지 않고 어떤 방식으로 필요한 최소 범위를 찾아갈지 설명할 수 있는가?"},{"id":"4-3","shots":[],"steps":[{"cap":"병목: 들어오는 주소가 하나","why":"사용자는 EC2 한 대의 퍼블릭 IP로 옵니다. 두 대를 만들어도 나눌 방법이 없고 AZ도 하나입니다.","cmd":"","out":"","state":{"vpc":1,"subnet":1,"autoip":1,"igw":1,"attached":1,"rt":1,"route":1,"assoc":1,"sg":1,"rules":[[80,"0.0.0.0/0"],[22,"198.51.100.7/32"]],"key":1,"ec2":1,"ebs":1},"hot":["ec2"],"flow":"http","tone":"red","voice":{"name":"4-3-1","seconds":5.736}},{"cap":"ALB가 요청을 나눕니다","why":"주소는 하나로 두고 AZ 두 곳의 서버로 보냅니다. /health는 헬스체크로 다시 씁니다.","cmd":"","out":"","scene":"scale","hot":["alb"],"flow":"split","voice":{"name":"4-3-2","seconds":5.699}},{"cap":"서버는 프라이빗 서브넷으로","why":"SG 80의 소스를 ALB의 SG로 좁힙니다. 밖으로 나갈 때는 NAT를 씁니다.","cmd":"","out":"","scene":"scale","hot":["web1","web2","nat"],"flow":"split","voice":{"name":"4-3-3","seconds":5.431}},{"cap":"비용과 권한도 바뀝니다","why":"ALB와 NAT는 시간당 과금되고 지금 IAM 정책은 둘 다 거부합니다. 정책부터 고쳐야 합니다.","cmd":"","out":"","scene":"scale","hot":["alb","nat"],"flow":"","tone":"time","voice":{"name":"4-3-4","seconds":5.908}}],"question":"트래픽이 늘어 인스턴스를 2대로 늘려야 한다면, 현재 구조에서 무엇이 병목이며 어떤 구성요소(ALB 등)를 추가할지 설명할 수 있는가?"},{"id":"4-4","shots":["14-billing.png"],"steps":[{"cap":"서비스별, 리전별로 쪼갭니다","why":"Billing의 Bills와 Cost Explorer에서 무엇이 과금되는지 먼저 확인합니다.","cmd":"","out":"","scene":"table","head":["의심 순서","리소스","이유"],"rows":[["1","NAT Gateway, ELB","켜 두기만 해도 시간당 과금"],["2","다른 리전의 EC2","콘솔은 리전별이라 안 보임"],["3","EBS, 스냅샷","Stop 해도 과금"],["4","퍼블릭 IPv4, 남은 EIP","시간당 과금"],["5","micro가 아닌 타입","프리 티어 아님"]],"on":null,"voice":{"name":"4-4-1","seconds":5.464}},{"cap":"시간당 과금부터 의심합니다","why":"NAT, ELB, 그리고 안 보이는 다른 리전입니다.","cmd":"scripts/check-leftovers.sh --all-regions","out":"","scene":"table","head":["의심 순서","리소스","이유"],"rows":[["1","NAT Gateway, ELB","켜 두기만 해도 시간당 과금"],["2","다른 리전의 EC2","콘솔은 리전별이라 안 보임"],["3","EBS, 스냅샷","Stop 해도 과금"],["4","퍼블릭 IPv4, 남은 EIP","시간당 과금"],["5","micro가 아닌 타입","프리 티어 아님"]],"on":[0,1],"voice":{"name":"4-4-2","seconds":4.944}},{"cap":"태그로 확인하고 역순으로 지웁니다","why":"다음 날 비용이 멈췄는지 다시 봅니다. Budgets 알림으로 재발을 막습니다.","cmd":"scripts/destroy-infra.sh","out":"","scene":"table","head":["의심 순서","리소스","이유"],"rows":[["1","NAT Gateway, ELB","켜 두기만 해도 시간당 과금"],["2","다른 리전의 EC2","콘솔은 리전별이라 안 보임"],["3","EBS, 스냅샷","Stop 해도 과금"],["4","퍼블릭 IPv4, 남은 EIP","시간당 과금"],["5","micro가 아닌 타입","프리 티어 아님"]],"on":[2,3,4],"voice":{"name":"4-4-3","seconds":4.816}}],"question":"Billing에 예상치 못한 비용이 찍혔다면, 어떤 리소스부터 의심하고 어떻게 추적/정리할지 설명할 수 있는가?"}]}];
+const $=s=>document.querySelector(s),esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const calm=matchMedia('(prefers-reduced-motion:reduce)'),phone=matchMedia('(max-width:620px)');
+const SHOTS='../../docs/screenshots/',SPEEDS=[1,1.5,2,.75];
+const SOURCE={'모의':'모의 실행 기록: 저장소 스크립트를 가짜 aws로 돌린 출력','예상':'예상 출력: 가이드의 정상 결과'};
+const FRAMES=DATA.map(p=>p.chapters.flatMap((c,ci)=>c.steps.map((s,si)=>({c,ci,s,si,last:si===c.steps.length-1}))));
+/* ---- 소리. 파일로 열어도(file://) 되도록 fetch 대신 Audio를 쓴다. ----
+ * 나레이션은 재생 중에만 읽고, 단계는 말이 끝나면 넘어간다. */
+const SOUND=(()=>{
+ const LEVEL={music:.5,duck:.2,effect:.45,voice:1},on={voice:true,music:true},bank=new Map();
+ const load=name=>{if(!bank.has(name)){const a=new Audio('sound/'+name+'.m4a');a.preload='auto';bank.set(name,a)}return bank.get(name)};
+ const music=load('music');music.loop=true;music.volume=LEVEL.music;
+ let voice=null,active=false,timers=[],fading=0;
+ /** 음악 크기를 서서히 옮긴다 */
+ const level=to=>{clearInterval(fading);fading=setInterval(()=>{const d=to-music.volume;if(Math.abs(d)<.02){music.volume=to;clearInterval(fading)}else music.volume+=d*.18},40)};
+ const quiet=()=>{if(voice){voice.pause();voice.onended=voice.onerror=null}};
+ return{
+  on,load,
+  /** 말을 시작하거나 이어서 한다. blocked: 브라우저가 소리를 막음, failed: 파일을 읽지 못함 */
+  speak(name,rate,{ended,blocked,failed}){const a=load('voice/'+name);if(voice!==a){quiet();voice=a;a.currentTime=0}
+   a.volume=LEVEL.voice;a.playbackRate=rate;a.onended=()=>{level(LEVEL.music);ended()};a.onerror=failed;
+   if(a.error)return failed();if(a.ended)return ended();level(LEVEL.duck);
+   a.play().catch(e=>{if(voice!==a||e.name==='AbortError')return;e.name==='NotAllowedError'?blocked():failed()})},
+  /** 단계를 옮길 때: 하던 말과 예약한 효과음을 버린다 */
+  reset(){quiet();voice=null;timers.forEach(clearTimeout);timers=[]},
+  pause(){quiet();level(LEVEL.music)},
+  background(play){active=play;if(play&&on.music)music.play().catch(()=>{});else music.pause()},
+  hit(name,delay=0){if(!on.music)return;timers.push(setTimeout(()=>{const a=load(name).cloneNode();a.volume=LEVEL.effect;a.play().catch(()=>{})},delay))},
+  toggle(kind){on[kind]=!on[kind];if(kind==='music')this.background(active);return on[kind]}};
+})();
+
+let p=0,i=0,playing=false,heard=false,timer=0,pace=0,hold=false,raf=0;
+
+/* ---- 구성도. 자리는 고정하고 있고 없음만 바꾼다. 휴대폰에서는 세로 배치를 쓴다. ---- */
+const TEXT={user:['인터넷 사용자','브라우저, curl'],me:['나 (학습자)','SSH, AWS CLI'],igw:['Internet Gateway','퍼블릭 ↔ 사설 IP'],rt:['Route Table',''],sg:['Security Group',''],
+ ec2:['EC2 · Nginx','t2.micro'],ebs:['EBS 8 GiB','gp3 루트 볼륨'],iam:['IAM 사용자','b3-1-operator'],alb:['ALB','주소 하나, 헬스체크'],web1:['EC2 A','프라이빗'],web2:['EC2 C','프라이빗'],nat:['NAT Gateway','나가는 길']};
+const ZTEXT={region:'AWS 서울 ap-northeast-2',vpc:'VPC 10.0.0.0/16',subnet:'Public Subnet 10.0.1.0/24',az1:'AZ 2a',az2:'AZ 2c'};
+const WIDE={map:{box:[1000,560],zones:{region:[205,12,783,536],vpc:[225,50,743,376],subnet:[455,186,496,226]},
+  nodes:{user:[14,215,156,80],me:[14,410,156,90],igw:[242,215,176,80],rt:[470,66,250,84],sg:[472,222,196,84],ec2:[742,222,190,84],ebs:[742,336,190,62],iam:[472,446,220,78]},
+  paths:{http:'M170 246H242H418H472H668H742',ssh:'M170 440H330V295V278H472H668H742',out:'M837 222V108H720H470H330H330V246H170',reply:'M742 246H668H472H418H242H170',api:'M170 486H472',blocked:'M170 246H242H418H464',lost:'M837 222V108H728',disk:'M837 306V336'}},
+ scale:{box:[1000,560],zones:{region:[205,12,783,536],vpc:[225,50,743,480],az1:[610,92,340,170],az2:[610,320,340,170]},
+  nodes:{user:[14,250,156,80],alb:[270,250,200,80],web1:[690,140,190,84],web2:[690,368,190,84],nat:[270,410,200,80]},
+  paths:{a:'M170 290H270H470H560V182H690',b:'M170 290H270H470H560V410H690',n1:'M690 432H470'}}};
+const TALL={map:{box:[400,720],zones:{region:[8,112,384,600],vpc:[18,146,364,470],subnet:[28,342,344,264]},
+  nodes:{user:[10,10,180,76],me:[210,10,180,76],igw:[26,180,162,76],rt:[208,180,168,96],sg:[40,380,150,96],ec2:[212,380,150,96],ebs:[212,520,150,70],iam:[100,628,200,72]},
+  paths:{http:'M90 86V180V256V380H115V428H212',ssh:'M230 86V130H150V180V256V380V440H212',out:'M290 380V276V228H194H90V86',reply:'M212 428H115V380H90V256V86',api:'M384 86V664H300',blocked:'M90 86V180V256V372',lost:'M290 380V284',disk:'M287 476V520'}},
+ scale:{box:[400,620],zones:{region:[8,112,384,500],vpc:[18,146,364,450],az1:[28,330,166,150],az2:[206,330,166,150]},
+  nodes:{user:[110,10,180,76],alb:[110,190,180,80],web1:[36,372,150,84],web2:[214,372,150,84],nat:[110,500,180,80]},
+  paths:{a:'M200 86V190V300H110V372',b:'M200 86V190V300H290V372',n1:'M290 456V540'}}};
+const LAYOUT=()=>phone.matches?TALL:WIDE;
+let drawn='';
+function build(kind){const key=kind+phone.matches;if(drawn===key)return;drawn=key;const L=LAYOUT()[kind];
+ $('#stage').innerHTML=`<svg viewBox="0 0 ${L.box.join(' ')}" role="img" aria-label="AWS 구성도">
+ ${Object.entries(L.paths).map(([k,d])=>`<path class="edge" data-e="${k}" d="${d}"/>`).join('')}
+ ${Object.entries(L.zones).map(([k,[x,y,w,h]])=>`<g class="zone" data-n="${k}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16"/><text class="zl" x="${x+14}" y="${y+25}">${ZTEXT[k]}</text></g>`).join('')}
+ ${Object.entries(L.nodes).map(([k,[x,y,w,h]])=>`<g class="node" data-n="${k}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/><text class="t" x="${x+w/2}" y="${y+h/2-6}">${TEXT[k][0]}</text><text class="s" x="${x+w/2}" y="${y+h/2+18}">${TEXT[k][1]}</text><text class="s" x="${x+w/2}" y="${y+h/2+36}"></text></g>`).join('')}
+ <g id="mark"></g><g id="pks"></g></svg>`}
+const label=(k,a,b='')=>{const n=$(`[data-n=${k}]`),[t,s1,s2]=n.querySelectorAll('text'),r=n.querySelector('rect'),mid=+r.getAttribute('y')+r.getAttribute('height')/2;s1.textContent=a;s2.textContent=b;[t,s1,s2].forEach((e,j)=>e.setAttribute('y',mid+(b?[-14,8,27]:[-6,18,36])[j]))};
+/* 흐름마다 쓰는 길, 끝에서 붙는 표시 */
+const FLOW={http:[['http']],ssh:[['ssh']],out:[['out']],reply:[['reply']],api:[['api']],blocked:[['blocked'],'버려짐'],lost:[['lost'],'갈 곳 없음'],attack:[['http','http','http'],'무차별 대입'],split:[['a','b']]};
+const SHIFT={blocked:[-26,76],lost:[-128,60],attack:[-64,88]};
+function map(st,animate){const kind=st.scene==='scale'?'scale':'map';build(kind);cancelAnimationFrame(raf);
+ const s=st.state||{},has=k=>kind==='scale'||({user:1,me:1,iam:1,region:1}[k]||s[k]),hot=st.hot||[];
+ document.querySelectorAll('[data-n]').forEach(e=>{const k=e.dataset.n;e.classList.toggle('off',!has(k));e.classList.toggle('hot',hot.includes(k)&&(!!has(k)||st.tone==='red'))});
+ if(kind==='map'){label('igw',s.attached?'VPC에 연결됨':s.igw?'아직 연결 안 됨':'퍼블릭 ↔ 사설 IP');label('rt','10.0.0.0/16 → local',s.route?'0.0.0.0/0 → igw':'');
+  const r=(s.rules||[]).map(([port,src])=>`${port} ← ${src.startsWith('0.')?'0.0.0.0/0':'내 IP/32'}`);label('sg',r[0]||'규칙 없음',r[1])}
+ const [paths,note]=FLOW[st.flow]||[[]],routed=kind==='scale'?['a','b','n1']:[s.ebs&&'disk',s.ec2&&s.route&&'http',s.assoc&&s.route&&s.ec2&&'out'];
+ document.querySelectorAll('[data-e]').forEach(e=>{const run=paths.includes(e.dataset.e);e.classList.toggle('off',!run&&!routed.includes(e.dataset.e));e.classList.toggle('run',run)});
+ $('#mark').innerHTML='';$('#pks').innerHTML='';if(!paths.length)return;
+ const run=paths.map((k,j)=>{const e=$(`[data-e=${k}]`),c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.id='pk';c.setAttribute('r',11);$('#pks').append(c);return{e,c,len:e.getTotalLength(),lag:st.flow==='attack'?j*.22:0}});
+ const place=q=>run.forEach(({e,c,len,lag})=>{const u=Math.max(0,Math.min(1,q-lag)),z=u<.5?2*u*u:1-2*(1-u)*(1-u),pt=e.getPointAtLength(z*len);c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y)});
+ const stamp=()=>{if(!note)return;if(animate)SOUND.hit('drop');const q=run[0].e.getPointAtLength(run[0].len),[dx,dy]=phone.matches?[0,-34]:SHIFT[st.flow],w=note.length*16+26,x=Math.max(w/2+6,Math.min(LAYOUT()[kind].box[0]-w/2-6,q.x+dx)),y=q.y+dy;$('#mark').innerHTML=`<rect x="${x-w/2}" y="${y-17}" width="${w}" height="32" rx="16"/><text x="${x}" y="${y+5}">${note}</text>`};
+ if(!animate||calm.matches){place(1.5);stamp();return}
+ const t0=performance.now()+450,dur=1900/SPEEDS[pace],stop=!!note;place(0);
+ const tick=t=>{const q=Math.max(0,(t-t0)/dur),end=st.flow==='attack'?1.44:1;if(q>=end){if(stop){place(end);stamp();return}place(((q)%1.35)>1?1:q%1.35)}else place(q);raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+function table(st){cancelAnimationFrame(raf);const body=JSON.stringify([st.head,st.rows]);
+ if(drawn!==body){drawn=body;$('#stage').innerHTML=`<div id="grid"><table><thead><tr>${st.head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${st.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  if(!calm.matches)document.querySelectorAll('#grid tbody tr').forEach((e,j)=>e.animate([{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:380,delay:j*90,fill:'backwards',easing:'cubic-bezier(.2,.8,.2,1)'}))}
+ document.querySelectorAll('#grid tbody tr').forEach((e,j)=>{e.className=st.on?st.on.includes(j)?'on':'dim':''})}
+
+/* ---- 증빙: docs/screenshots에 파일이 생기면 저절로 보인다 ---- */
+let shown='';
+function evidence(c){if(shown===c.id)return;shown=c.id;const box=$('#ev div');$('#ev h2').textContent=c.shots.length?`실제 증빙 ${c.shots.length} / ${c.shots.length}`:'근거';
+ if(!c.shots.length){box.innerHTML=c.doc?`<p>근거 문서: <a href="../../${esc(c.doc)}" target="_blank">${esc(c.doc)}</a></p>`:'<p>구성도로 설명하는 질문입니다.</p>';return}
+ box.innerHTML=`<ul class="${c.shots.length>2?'row':''}">${c.shots.map(n=>`<li data-f="${esc(n)}"><button aria-label="${esc(n)} 크게 보기"><img src="${SHOTS+esc(n)}" alt=""><span>${esc(n)}</span></button></li>`).join('')}</ul>`;
+ box.querySelectorAll('img').forEach(m=>m.onerror=()=>{const li=m.closest('li');li.className='no';li.title=li.textContent=li.dataset.f;const none=box.querySelectorAll('.no').length;$('#ev h2').textContent=`실제 증빙 ${c.shots.length-none} / ${c.shots.length}`});
+ box.querySelectorAll('button').forEach(b=>b.onclick=()=>{play(false);const f=b.closest('li').dataset.f;$('#big img').src=SHOTS+f;$('#big img').alt=f;$('#big b').textContent=f;$('#big').showModal()})}
+
+/* ---- 화면 갱신과 재생 ---- */
+function show(n,animate=true){heard=false;const F=FRAMES[p];i=Math.max(0,Math.min(F.length-1,n));const{c,ci,s,si}=F[i];
+ $('main').className=s.tone||'';$('#q b').textContent='평가항목 '+c.id;$('#q p').textContent=c.question;
+ $('#cmd').hidden=!s.cmd;$('#cmd .line').textContent=s.cmd;$('#cmd .out').textContent=s.out;
+ $('#steps').innerHTML=c.steps.map((x,j)=>`<li><button data-j="${j-si}" data-step="${j+1}" class="${j<si?'done':''}" aria-current="${j===si}">${esc(x.cap)}</button></li>`).join('');$('#cmd').classList.toggle('bad',s.tone==='red'&&s.src==='예상');$('#src').textContent=s.cmd&&s.out&&SOURCE[s.src]||'';
+ $('#text').textContent=s.cap;$('#why').textContent=s.why;(s.scene==='table'?table:map)(s,animate);evidence(c);
+ if(animate&&!calm.matches){$('#text').animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'});if(s.cmd)$('#cmd .line').animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0)'}],{duration:450,easing:'steps(16)'});$('#cmd .out').animate([{opacity:0},{opacity:0,offset:.6},{opacity:1}],{duration:750})}
+ document.querySelectorAll('#time button').forEach((b,j)=>{b.setAttribute('aria-current',j===ci);b.querySelector('u').style.width=(j<ci?1:j>ci?0:(si+1)/c.steps.length)*100+'%'});
+ $('#count').textContent=`${i+1} / ${F.length}`;try{history.replaceState(null,'','#'+c.id)}catch{}
+ SOUND.reset();if(animate)effects(s,si);const next=F[i+1];if(next)SOUND.load('voice/'+next.s.voice.name);
+ plan()}
+/** 질문이 바뀔 때, 패킷이 움직일 때, 명령 결과가 나올 때 소리를 낸다 */
+function effects(s,si){SOUND.hit(si?'step':'question');if(s.flow)SOUND.hit('flow',450/SPEEDS[pace]);else if(s.out)SOUND.hit(s.tone==='red'&&s.src==='예상'?'error':'ok',600)}
+/** 움직임을 볼 시간과 읽을 시간(1초에 12자쯤) */
+const PAUSE=900;
+const dwell=({s,si,c})=>2000+(s.cap.length+s.why.length+(si?0:c.question.length*.6))*85;
+function advance(){const F=FRAMES[p];heard=true;if(hold&&F[i].last)return play(false);if(i<F.length-1)return show(i+1);if(p<DATA.length-1)return open(p+1,0);play(false)}
+/** 다음 단계로 넘어갈 때를 정한다. 나레이션을 켜면 말이 끝난 뒤, 끄면 읽을 시간이 지난 뒤다. */
+function plan(){clearTimeout(timer);SOUND.background(playing);if(!playing)return SOUND.pause();const f=FRAMES[p][i],rate=SPEEDS[pace],wait=ms=>{clearTimeout(timer);timer=setTimeout(advance,ms/rate)};
+ if(!SOUND.on.voice){SOUND.pause();return wait(dwell(f))}
+ SOUND.speak(f.s.voice.name,rate,{ended:()=>playing&&wait(PAUSE),blocked:()=>play(false),failed:()=>playing&&wait(dwell(f))})}
+/** 끝까지 들은 단계에서 다시 누르면 다음으로 간다. 도중에 멈췄으면 이어서 한다. */
+function play(on){if(on&&!playing&&heard&&FRAMES[p][i].last&&(hold||i===FRAMES[p].length-1)){playing=true;$('#play').textContent='일시 정지';return i<FRAMES[p].length-1?show(i+1):open((p+1)%DATA.length,0)}
+ playing=on;$('#play').textContent=on?'일시 정지':'재생';plan()}
+function open(n,k){p=n;$('#time').innerHTML=DATA[p].chapters.map((c,j)=>`<button data-j="${j}" title="${esc(c.question)}"><i><u></u></i>${c.id}</button>`).join('');
+ document.querySelectorAll('#progs button').forEach((b,j)=>b.setAttribute('aria-pressed',j===p));show(k)}
+const manual=n=>{const F=FRAMES[p];if(n>=F.length&&p<DATA.length-1){play(false);return open(p+1,0)}if(n<0&&p>0){play(false);return open(p-1,FRAMES[p-1].length-1)}play(false);show(n)};
+const question=()=>{const F=FRAMES[p],n=F.findIndex((f,j)=>j>i&&!f.si);n<0?open((p+1)%DATA.length,0):show(n);playing=true;$('#play').textContent='일시 정지';plan()};
+$('#progs').innerHTML=DATA.map((d,j)=>`<button data-j="${j}">${d.name} ${d.title}</button>`).join('');
+$('#progs').onclick=e=>{const b=e.target.closest('button');if(b)open(+b.dataset.j,0)};
+$('#time').onclick=e=>{const b=e.target.closest('button');if(b)show(FRAMES[p].findIndex(f=>f.ci===+b.dataset.j))};
+$('#steps').onclick=e=>{const b=e.target.closest('button');if(b)manual(i+ +b.dataset.j)};
+$('#play').onclick=()=>play(!playing);$('#prev').onclick=()=>manual(i-1);$('#next').onclick=()=>manual(i+1);$('#nextq').onclick=question;
+$('#hold').onclick=e=>{hold=!hold;e.currentTarget.setAttribute('aria-pressed',hold)};
+$('#speed').onclick=e=>{pace=(pace+1)%SPEEDS.length;e.currentTarget.textContent=`속도 ${SPEEDS[pace]}배`;plan()};
+[['voice','#voice'],['music','#music']].forEach(([kind,id])=>$(id).onclick=e=>{e.currentTarget.setAttribute('aria-pressed',SOUND.toggle(kind));plan()});
+$('#fs').onclick=()=>(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});
+$('#big button').onclick=()=>$('#big').close();
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||$('#big').open)return;const b=e.target.closest?.('button');
+ if(e.key===' '&&!b){e.preventDefault();play(!playing)}else if(e.key==='Enter'&&!b)question();else if(e.key==='n'||e.key==='N'||e.key==='ㅜ')$('#voice').click();else if(e.key==='m'||e.key==='M'||e.key==='ㅡ')$('#music').click();else if(e.key==='ArrowRight'){e.preventDefault();manual(i+1)}else if(e.key==='ArrowLeft'){e.preventDefault();manual(i-1)}});
+phone.addEventListener('change',()=>{drawn='';show(i,false)});
+function route(){const id=location.hash.slice(1);for(let j=0;j<DATA.length;j++){const k=FRAMES[j].findIndex(f=>f.c.id===id);if(k>=0)return open(j,k)}open(0,0)}
+addEventListener('hashchange',()=>{if(location.hash.slice(1)!==FRAMES[p][i].c.id)route()});
+route();if(!calm.matches)play(true);
+window.demo={programs:FRAMES.map(f=>f.length),go:(a,b)=>{play(false);open(a,b)},get at(){return[p,i,playing]},seconds:()=>FRAMES.map(F=>Math.round(F.reduce((a,f)=>a+(SOUND.on.voice?f.s.voice.seconds*1000+PAUSE:dwell(f)),0)/1000))};
+}
+</script>
+</body>
+</html>

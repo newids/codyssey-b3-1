@@ -11,7 +11,7 @@ AWS 위에 VPC → Public Subnet → Internet Gateway → EC2(웹 서버) 구성
 유일한 요구사항 원본은 `docs/B3-1 내가 만든 웹사이트를 인터넷에 올려 누구나 쓰게 하기.md` (PDF 동일본 존재)다.
 요구사항이 애매하면 이 문서를 먼저 읽고, 문서에 없는 내용은 추측하지 말 것.
 
-현재 저장소에는 빌드/테스트 도구, 패키지 매니저, CI가 없다. `.gitignore` 는 범용 Python 템플릿일 뿐이며
+인프라 자체에는 빌드 도구, 패키지 매니저, CI가 없다(CI는 시연 자료 배포용 하나뿐). 시연 자료(`demo/`)만 Python 표준 라이브러리로 만들고 `python3 -m unittest discover -s tests` 로 확인한다. `.gitignore` 는 범용 Python 템플릿일 뿐이며
 Python 프로젝트가 있다는 뜻은 아니다. 스크립트(헬스체크 서버, 정리 스크립트 등)를 추가하게 되면 그때 이 섹션에 실행 방법을 기록한다.
 
 ## 제출물 계약 (파일 경로가 채점 기준)
@@ -71,6 +71,10 @@ curl -i http://<퍼블릭IP>/health  # 방식 B, 200 + 고정 문구("OK")
 | `scripts/user-data.sh` | EC2 user data: Nginx + `/health` 200 "OK" |
 | `scripts/create-infra.sh` / `destroy-infra.sh` | AWS CLI 로 전체 생성/역순 삭제. 상태는 `.b3-1-state.env`(gitignore) |
 | `scripts/verify.sh <IP>` | 외부 접속 검증, 결과를 `docs/screenshots/verify-*.txt` 로 저장 |
+| `demo/sim/` | `scripts/*.sh` 를 가짜 aws 로 끝까지 돌려 출력과 리소스 상태를 기록. AWS 에 접속하지 않음 |
+| `demo/player/` | 평가 시연 재생기. `chapters.py`(대본)·`template.html` 수정 → `python3 demo/player/build_player.py` → `index.html` |
+| `demo/film/` | 모션 그래픽. `draw/shots/scenes/cues.js` 수정 → `python3 demo/film/build_film.py` → `index.html`. 장면 시각이나 `narration.py` 를 고쳤으면 `sound.py` → `film.m4a`. 영상 `walkthrough.mp4` 는 gitignore 하고 `.github/workflows/pages.yml` 이 푸시 때 녹화·배포한다(내 컴퓨터에서는 `record_film.py`) |
+| `demo/sound/` | 소리 합성(`synth.py`)과 AI 음성 생성(`voice.py`). 나레이션 대본은 `demo/film/narration.py`, `demo/player/narration.py`. 대본을 고치면 그 파일을 실행(`pip install supertonic`)한 뒤 다시 빌드 |
 | `scripts/check-leftovers.sh [--all-regions]` | 정리 후 잔여 리소스 0 확인 (`Project=codyssey-b3-1` 태그 잔여 포함) |
 
 셸 스크립트는 macOS 기본 bash 3.2 에서도 동작해야 한다(`mapfile`, 연관 배열 사용 금지).
