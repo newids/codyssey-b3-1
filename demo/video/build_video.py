@@ -1,6 +1,6 @@
 """모션 그래픽 생성기.
 
-    python3 demo/film/build_film.py      # demo/film/index.html 을 다시 만든다
+    python3 demo/video/build_video.py      # demo/video/index.html 을 다시 만든다
 
 모의 실행 기록과 scripts/user-data.sh 에서 값을 읽어 draw.js, shots.js, scenes.js 와 함께 파일 하나로 묶는다.
 """

@@ -1,6 +1,6 @@
 """모션 그래픽의 한국어 나레이션 대본과 음성 생성.
 
-    python3 demo/film/narration.py      # demo/film/voice/ 를 다시 만든다 (pip install supertonic, ffmpeg 필요)
+    python3 demo/video/narration.py      # demo/video/voice/ 를 다시 만든다 (pip install supertonic, ffmpeg 필요)
 """
 
 import sys
@@ -69,7 +69,7 @@ def timeline(starts):
     """장면별 시작 시각을 받아 [(절대 시각, 음성 정보), ...]를 돌려준다. 말이 겹치면 오류를 낸다."""
     clips = voice.load(VOICE_DIR)
     if [clip["text"] for clip in clips] != [text for _, text in lines()]:
-        raise ValueError("대본과 음성이 다릅니다. python3 demo/film/narration.py 를 다시 실행하세요.")
+        raise ValueError("대본과 음성이 다릅니다. python3 demo/video/narration.py 를 다시 실행하세요.")
     placed = [(starts[scene] + at, clip) for (scene, at, _), clip in zip(SCRIPT, clips)]
     for (start, clip), (following, _) in zip(placed, placed[1:]):
         short = start + clip["seconds"] + MIN_GAP - following

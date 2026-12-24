@@ -1,5 +1,5 @@
 /* ---------- 그리기 도구와 카메라. 화면은 시각 t만으로 정해지므로 어느 지점이든 바로 그릴 수 있다. ----------
- * codyssey-b5-1 의 가이드 필름에서 쓰던 도구를 가져와 색만 이 과제에 맞췄다. */
+ * codyssey-b5-1 의 가이드 영상에서 쓰던 도구를 가져와 색만 이 과제에 맞췄다. */
 const W=1920,H=1080,cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const C={main:'#00714d',deep:'#063d2e',bg:'#eef5f1',white:'#ffffff',ink:'#0c1a17',mute:'#4c625b',line:'#bfd3ca',tint:'#cfeadd',pale:'#9fd9c2',red:'#b8173a',redT:'#fde0e5',amber:'#8a4b00',amberT:'#fdeacb',mint:'#8fe3c0'};
 const SANS='"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',MONO='"IBM Plex Mono",Menlo,Consolas,"IBM Plex Sans KR",monospace';

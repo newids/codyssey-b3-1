@@ -5,12 +5,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "demo" / name) for name in ("sim", "sound", "player", "film")]
+sys.path[:0] = [str(ROOT / "demo" / name) for name in ("sim", "sound", "player", "video")]
 
 import importlib.util  # noqa: E402
 import re  # noqa: E402
 
-import build_film  # noqa: E402
+import build_video  # noqa: E402
 import build_player  # noqa: E402
 import fakebin  # noqa: E402
 from run import simulate  # noqa: E402
@@ -71,7 +71,7 @@ class PlayerTest(unittest.TestCase):
 
 
 def load(name, path):
-    """film 과 player 에 이름이 같은 narration.py 가 있어 경로로 읽는다."""
+    """video 와 player 에 이름이 같은 narration.py 가 있어 경로로 읽는다."""
     spec = importlib.util.spec_from_file_location(name, ROOT / "demo" / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -93,11 +93,11 @@ class PlayerSoundTest(unittest.TestCase):
             self.assertGreater((ROOT / "demo/player/sound" / name).stat().st_size, 1000, name)
 
 
-class FilmSoundTest(unittest.TestCase):
+class VideoSoundTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.narration = load("film_narration", "film/narration.py")
-        code = (ROOT / "demo/film/scenes.js").read_text(encoding="utf-8").split("const LIST=[")[1]
+        cls.narration = load("video_narration", "video/narration.py")
+        code = (ROOT / "demo/video/scenes.js").read_text(encoding="utf-8").split("const LIST=[")[1]
         cls.scenes = {name: float(length) for name, length in re.findall(r"name:'([^']+)'.*?\bdur:([\d.]+)", code)}
 
     def starts(self):
@@ -123,7 +123,7 @@ class SynthTest(unittest.TestCase):
     def test_every_cue_makes_finite_sound(self):
         import numpy as np
         import synth
-        cues = (ROOT / "demo/film/cues.js").read_text(encoding="utf-8")
+        cues = (ROOT / "demo/video/cues.js").read_text(encoding="utf-8")
         for kind in set(re.findall(r"'([a-z]+)'", cues)):
             wave = synth.make_effect(kind, 3, np.random.default_rng(1))
             self.assertTrue(np.isfinite(wave).all() and 0.05 < np.abs(wave).max() < 1.5, kind)
@@ -139,8 +139,15 @@ class GeneratedFileTest(unittest.TestCase):
     def test_player_is_up_to_date(self):
         self.assertTrue(build_player.OUTPUT.read_text(encoding="utf-8") == build_player.render(), "build_player.py를 다시 실행하세요")
 
-    def test_film_is_up_to_date(self):
-        self.assertTrue(build_film.OUTPUT.read_text(encoding="utf-8") == build_film.render(), "build_film.py를 다시 실행하세요")
+    def test_video_is_up_to_date(self):
+        self.assertTrue(build_video.OUTPUT.read_text(encoding="utf-8") == build_video.render(), "build_video.py를 다시 실행하세요")
+
+    def test_pages_link_to_each_other_and_the_repository(self):
+        for page, other in ((build_player.OUTPUT, "../video/index.html"), (build_video.OUTPUT, "../player/index.html")):
+            html = page.read_text(encoding="utf-8")
+            self.assertTrue((page.parent / other).is_file())
+            self.assertIn('href="{}"'.format(other), html)
+            self.assertIn('href="https://github.com/newids/codyssey-b3-1"', html)
 
 
 if __name__ == "__main__":

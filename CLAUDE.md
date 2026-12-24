@@ -73,8 +73,8 @@ curl -i http://<퍼블릭IP>/health  # 방식 B, 200 + 고정 문구("OK")
 | `scripts/verify.sh <IP>` | 외부 접속 검증, 결과를 `docs/screenshots/verify-*.txt` 로 저장 |
 | `demo/sim/` | `scripts/*.sh` 를 가짜 aws 로 끝까지 돌려 출력과 리소스 상태를 기록. AWS 에 접속하지 않음 |
 | `demo/player/` | 평가 시연 재생기. `chapters.py`(대본)·`template.html` 수정 → `python3 demo/player/build_player.py` → `index.html` |
-| `demo/film/` | 모션 그래픽. `draw/shots/scenes/cues.js` 수정 → `python3 demo/film/build_film.py` → `index.html`. 장면 시각이나 `narration.py` 를 고쳤으면 `sound.py` → `film.m4a`. 영상 `walkthrough.mp4` 는 gitignore 하고 `.github/workflows/pages.yml` 이 푸시 때 녹화·배포한다(내 컴퓨터에서는 `record_film.py`) |
-| `demo/sound/` | 소리 합성(`synth.py`)과 AI 음성 생성(`voice.py`). 나레이션 대본은 `demo/film/narration.py`, `demo/player/narration.py`. 대본을 고치면 그 파일을 실행(`pip install supertonic`)한 뒤 다시 빌드 |
+| `demo/video/` | 모션 그래픽. `draw/shots/scenes/cues.js` 수정 → `python3 demo/video/build_video.py` → `index.html`. 장면 시각이나 `narration.py` 를 고쳤으면 `sound.py` → `video.m4a`. 영상 `walkthrough.mp4` 는 gitignore 하고 `.github/workflows/pages.yml` 이 푸시 때 녹화·배포한다(내 컴퓨터에서는 `record_video.py`) |
+| `demo/sound/` | 소리 합성(`synth.py`)과 AI 음성 생성(`voice.py`). 나레이션 대본은 `demo/video/narration.py`, `demo/player/narration.py`. 대본을 고치면 그 파일을 실행(`pip install supertonic`)한 뒤 다시 빌드 |
 | `scripts/check-leftovers.sh [--all-regions]` | 정리 후 잔여 리소스 0 확인 (`Project=codyssey-b3-1` 태그 잔여 포함) |
 
 셸 스크립트는 macOS 기본 bash 3.2 에서도 동작해야 한다(`mapfile`, 연관 배열 사용 금지).

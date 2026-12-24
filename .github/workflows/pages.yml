@@ -1,4 +1,4 @@
-# 영상 플레이어(demo/film/index.html), 영상(walkthrough.mp4), 평가 시연 재생기를 GitHub Pages에 배포한다.
+# 영상 플레이어(demo/video/index.html), 영상(walkthrough.mp4), 평가 시연 재생기를 GitHub Pages에 배포한다.
 # walkthrough.mp4는 저장소에 두지 않고 여기서 녹화한다. 영상 내용이 그대로면 캐시에 있는 파일을 쓴다.
 # 저장소 Settings > Pages > Source가 "GitHub Actions"여야 한다.
 name: Deploy demo
@@ -41,8 +41,8 @@ jobs:
         id: video
         uses: actions/cache@v6
         with:
-          path: demo/film/walkthrough.mp4
-          key: walkthrough-${{ hashFiles('demo/film/index.html', 'demo/film/*.py', 'demo/film/voice/**', 'demo/sound/synth.py') }}
+          path: demo/video/walkthrough.mp4
+          key: walkthrough-${{ hashFiles('demo/video/index.html', 'demo/video/*.py', 'demo/video/voice/**', 'demo/sound/synth.py') }}
       - name: Record video
         if: steps.video.outputs.cache-hit != 'true'
         run: |
@@ -51,16 +51,16 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q playwright==1.66.1 numpy
           "$RUNNER_TEMP/venv/bin/playwright" install --with-deps chromium
-          "$RUNNER_TEMP/venv/bin/python" demo/film/record_film.py
-      # 재생기가 ../../docs 의 증빙을 읽으므로 저장소와 같은 폴더 구조로 올린다. 첫 주소는 영상 플레이어로 보낸다.
+          "$RUNNER_TEMP/venv/bin/python" demo/video/record_video.py
+      # 재생기가 ../../docs 의 증빙을 읽으므로 저장소와 같은 폴더 구조로 올린다. 첫 주소는 시연 재생기로 보낸다.
       - name: Prepare site
         run: |
-          mkdir -p _site/demo/film _site/demo/player _site/docs
-          cp demo/film/index.html demo/film/film.m4a demo/film/walkthrough.mp4 _site/demo/film/
+          mkdir -p _site/demo/video _site/demo/player _site/docs
+          cp demo/video/index.html demo/video/video.m4a demo/video/walkthrough.mp4 _site/demo/video/
           cp -r demo/player/index.html demo/player/sound _site/demo/player/
           cp docs/troubleshooting.md _site/docs/
           if [ -d docs/screenshots ]; then cp -r docs/screenshots _site/docs/; fi
-          echo '<!DOCTYPE html><meta charset="utf-8"><title>B3-1 영상</title><meta http-equiv="refresh" content="0;url=demo/film/"><a href="demo/film/">영상 플레이어로 이동</a>' > _site/index.html
+          echo '<!DOCTYPE html><meta charset="utf-8"><title>B3-1 평가 시연 재생기</title><meta http-equiv="refresh" content="0;url=demo/player/"><a href="demo/player/">시연 재생기로 이동</a>' > _site/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

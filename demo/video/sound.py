@@ -1,9 +1,9 @@
-"""모션 그래픽의 소리(film.m4a). 배경 음악, 효과음, 나레이션을 섞는다. Playwright, numpy, ffmpeg가 필요하다.
+"""모션 그래픽의 소리(video.m4a). 배경 음악, 효과음, 나레이션을 섞는다. Playwright, numpy, ffmpeg가 필요하다.
 
-    python3 demo/film/sound.py
+    python3 demo/video/sound.py
 
 효과음 시각은 cues.js, 나레이션 시각은 narration.py 를 따르고, 난수 씨앗을 고정하므로 결과가 항상 같다.
-index.html 은 이 파일을 함께 재생하고, record_film.py 는 영상에 넣는다.
+index.html 은 이 파일을 함께 재생하고, record_video.py 는 영상에 넣는다.
 """
 
 import sys
@@ -17,7 +17,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "sound")]
 import narration  # noqa: E402
 import synth  # noqa: E402
 
-OUTPUT = HERE / "film.m4a"
+OUTPUT = HERE / "video.m4a"
 SEED = 3
 FINALE, FINAL_BAR = 140.9, 56  # 끝말이 '누구나'에 멈추는 시각에 마지막 마디를 맞춘다
 LOUDNESS = -16.0
@@ -40,35 +40,35 @@ MIX = {
 }
 
 
-def read_film():
+def read_video():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page()
         page.goto((HERE / "index.html").as_uri() + "#still")
-        film = page.evaluate("({duration: film.duration, cues: film.cues, scenes: film.scenes.map(({name, at}) => ({name, at}))})")
+        video = page.evaluate("({duration: video.duration, cues: video.cues, scenes: video.scenes.map(({name, at}) => ({name, at}))})")
         browser.close()
-    return film
+    return video
 
 
-def render(film):
-    """film: {scenes: [{name, at}], cues, duration}. 음악, 효과음, 나레이션을 따로 돌려준다."""
-    duration, rng = film["duration"], np.random.default_rng(SEED)
+def render(video):
+    """video: {scenes: [{name, at}], cues, duration}. 음악, 효과음, 나레이션을 따로 돌려준다."""
+    duration, rng = video["duration"], np.random.default_rng(SEED)
     length = int(duration * synth.RATE)
-    placed = narration.timeline({scene["name"]: scene["at"] for scene in film["scenes"]})
+    placed = narration.timeline({scene["name"]: scene["at"] for scene in video["scenes"]})
     spoken = [(at, at + clip["seconds"]) for at, clip in placed]
-    points = [(scene["at"], MIX[scene["name"]]) for scene in film["scenes"]]
+    points = [(scene["at"], MIX[scene["name"]]) for scene in video["scenes"]]
     voices = [(at, synth.read_clip(narration.VOICE_DIR / clip["file"]), np.sqrt(2), 0) for at, clip in placed]
     return {
         "music": synth.music(points, duration, FINALE / FINAL_BAR, FINAL_BAR, rng) * MUSIC_GAIN
         * synth.duck(spoken, length, MUSIC_DUCK) * synth.edges(duration, 1.2, 2.8),
-        "effects": synth.effects(film["cues"], duration, rng) * EFFECT_GAIN * synth.duck(spoken, length, EFFECT_DUCK),
+        "effects": synth.effects(video["cues"], duration, rng) * EFFECT_GAIN * synth.duck(spoken, length, EFFECT_DUCK),
         "voice": synth.mixdown(length, voices),
     }
 
 
 def main():
-    synth.save(sum(render(read_film()).values()), OUTPUT, LOUDNESS)
+    synth.save(sum(render(read_video()).values()), OUTPUT, LOUDNESS)
     print("{} ({:,} bytes)".format(OUTPUT, OUTPUT.stat().st_size))
 
 

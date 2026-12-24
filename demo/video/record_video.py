@@ -1,7 +1,7 @@
-"""index.html 을 영상(walkthrough.mp4)으로 녹화하고 film.m4a 를 넣는다. Playwright(Chromium), numpy, ffmpeg 가 필요하다.
+"""index.html 을 영상(walkthrough.mp4)으로 녹화하고 video.m4a 를 넣는다. Playwright(Chromium), numpy, ffmpeg 가 필요하다.
 
-    python3 demo/film/record_film.py           # 소리와 화면을 모두 만든다
-    python3 demo/film/record_film.py --audio   # 이미 있는 walkthrough.mp4 의 소리만 바꾼다
+    python3 demo/video/record_video.py           # 소리와 화면을 모두 만든다
+    python3 demo/video/record_video.py --audio   # 이미 있는 walkthrough.mp4 의 소리만 바꾼다
 
 실시간으로 찍지 않고 프레임마다 시각을 지정해 그리므로 끊김이 없다. 구간을 나눠 동시에 녹화한 뒤 이어 붙인다.
 """
@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 PAGE = (HERE / "index.html").as_uri() + "#still"
 FPS, WORKERS, BATCH = 30, 5, 15
 GRAB = """([first, count, fps]) => Array.from({length: count}, (_, i) => {
-  film.render((first + i) / fps);
+  video.render((first + i) / fps);
   return document.getElementById('c').toDataURL('image/jpeg', 0.95).split(',')[1];
 })"""
 
@@ -30,7 +30,7 @@ GRAB = """([first, count, fps]) => Array.from({length: count}, (_, i) => {
 def open_page(playwright):
     page = playwright.chromium.launch().new_page()
     page.goto(PAGE)
-    page.evaluate("film.ready")
+    page.evaluate("video.ready")
     if not page.evaluate("[...document.fonts].some(f => f.status === 'loaded')"):
         raise RuntimeError("글꼴을 불러오지 못했습니다. 인터넷 연결을 확인하세요.")
     return page
@@ -59,7 +59,7 @@ def record_picture(folder):
     """구간을 나눠 녹화하고 소리 없는 영상 하나로 이어 붙인다."""
     with sync_playwright() as playwright:
         page = open_page(playwright)
-        total = round(page.evaluate("film.duration") * FPS)
+        total = round(page.evaluate("video.duration") * FPS)
         page.context.browser.close()
     edges = [total * i // WORKERS for i in range(WORKERS + 1)]
     jobs = [(a, b, str(folder / "{}.mp4".format(i))) for i, (a, b) in enumerate(zip(edges, edges[1:]))]

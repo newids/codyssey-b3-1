@@ -1,5 +1,5 @@
 /* ---------- 효과음 목록. 화면과 같은 상수에서 시각을 얻으므로 연출을 고쳐도 소리가 따라온다. ----------
- * sound.py 가 film.cues 를 읽어 film.m4a 를 만든다.
+ * sound.py 가 video.cues 를 읽어 video.m4a 를 만든다.
  * t: 영상 전체 기준 시각(초), kind: demo/sound/synth.py 의 효과음 이름, n: 음 높이 순서, g: 크기 배율 */
 const CUES=(()=>{const list=[];
  const on=(name,fn)=>{const s=SCENES.find(x=>x.name===name);fn((t,kind,n=0,g=1)=>list.push({t:s.at+t,kind,n,g}))};
