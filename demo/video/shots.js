@@ -67,14 +67,14 @@ function drawHub(t){const turn=seg(t,FLIP,FLIP+FLIP_LEN,p=>1-Math.pow(1-p,3))*18
 
 /* ---------- 확인: 유리 입력창에 명령을 치면 빛이 글자에 자리를 내준다 (glass-pill-dictation-typing) ---------- */
 const PILL_POP=.6,PILL_TIME=3,ASK='curl -i http://'+DATA.ip+'/health';
-function drawPill(t,cx,cy){const p=seg(t,PILL_POP,PILL_POP+20*F,snappy),glow=1-seg(t,PILL_POP+10*F,PILL_TIME-.1),w=1400,h=128,k=lerp(1.25,1,p);
+function drawPill(t,cx,cy,ask=ASK){const p=seg(t,PILL_POP,PILL_POP+20*F,snappy),glow=1-seg(t,PILL_POP+10*F,PILL_TIME-.1),w=1400,h=128,k=lerp(1.25,1,p);
  fade(seg(t,PILL_POP,PILL_POP+2*F,x=>x),()=>{ctx.save();ctx.translate(cx,cy);ctx.scale(k,k);
   const sun=ctx.createRadialGradient(420,0,0,420,0,460);sun.addColorStop(0,'rgba(245,176,75,'+.6*glow+')');sun.addColorStop(1,'rgba(245,176,75,0)');ctx.save();ctx.scale(1,.42);ctx.fillStyle=sun;ctx.fillRect(-60,-470,960,940);ctx.restore();
   ctx.save();ctx.shadowColor=SHADE+'.2)';ctx.shadowBlur=50;ctx.shadowOffsetY=20;box(-w/2,-h/2,w,h,64,'#fbfdfc');ctx.restore();
   const g=ctx.createLinearGradient(-w/2,0,w/2,0);[[0,0],[.38,.14],[.78,.55],[1,.95]].forEach(([x,a])=>g.addColorStop(x,'rgba(247,184,92,'+a*glow+')'));box(-w/2,-h/2,w,h,64,g);box(-w/2,-h/2,w,h,64,null,mix(C.line,C.white,glow),2.5);
   const bx=w/2-64,tone=mix(C.mute,C.white,glow);ctx.beginPath();ctx.arc(bx,0,44,0,7);ctx.fillStyle='rgba(190,105,10,'+glow+')';ctx.fill();ctx.strokeStyle=mix(C.line,'#be690a',glow);ctx.lineWidth=2.5;ctx.stroke();
   line(bx+16,-17,bx+16,8,tone,5);arrow(bx+18,8,bx-20,8,tone,5,13);
-  const n=Math.floor(ASK.length*clamp((t-PILL_POP-.3)/(PILL_TIME-PILL_POP-.4))+1e-6),s=ASK.slice(0,n);text(s,-w/2+56,1,44,C.ink,{mono:1,w:600});if(t<PILL_TIME+.3)box(-w/2+62+width(s,44,{mono:1,w:600}),-30,5,60,2,C.main);ctx.restore()})}
+  const n=Math.floor(ask.length*clamp((t-PILL_POP-.3)/(PILL_TIME-PILL_POP-.4))+1e-6),s=ask.slice(0,n);text(s,-w/2+56,1,44,C.ink,{mono:1,w:600});if(t<PILL_TIME+.3)box(-w/2+62+width(s,44,{mono:1,w:600}),-30,5,60,2,C.main);ctx.restore()})}
 
 /* ---------- 정리: 지운 항목이 한 장씩 쌓이며 더미를 누른다 (list-stack-press) ---------- */
 const SWEPT=[['EC2 인스턴스','Stop이 아니라 Terminate','EC2'],['EBS 볼륨','인스턴스와 함께 삭제','EBS'],['Elastic IP','만들지 않았어도 0건을 기록','Elastic'],['Internet Gateway','VPC에서 떼고 나서 삭제','Internet'],['VPC','안을 모두 비운 뒤 마지막에','VPCs']];

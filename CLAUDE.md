@@ -74,6 +74,7 @@ curl -i http://<퍼블릭IP>/health  # 방식 B, 200 + 고정 문구("OK")
 | `demo/sim/` | `scripts/*.sh` 를 가짜 aws 로 끝까지 돌려 출력과 리소스 상태를 기록. AWS 에 접속하지 않음 |
 | `demo/player/` | 평가 시연 재생기. `chapters.py`(대본)·`template.html` 수정 → `python3 demo/player/build_player.py` → `index.html` |
 | `demo/video/` | 모션 그래픽. `draw/shots/scenes/cues.js` 수정 → `python3 demo/video/build_video.py` → `index.html`. 장면 시각이나 `narration.py` 를 고쳤으면 `sound.py` → `video.m4a`. 영상 `walkthrough.mp4` 는 gitignore 하고 `.github/workflows/pages.yml` 이 푸시 때 녹화·배포한다(내 컴퓨터에서는 `record_video.py`) |
+| `demo/evaluation/` | 평가 답변 영상(질문 17개). 대본·시간표 `content.py`, 장면 `frame/part1/part2.js`, 효과음 `cues.js`. `demo/video` 의 `draw/shots/scenes.js` 와 `record_video.py` 를 함께 쓴다. 대본을 고치면 `content.py` 실행(`pip install supertonic`) → `build_evaluation.py` → `soundtrack.py`. `demo/video` 의 그리기 코드를 고쳐도 `build_evaluation.py` 를 다시 실행. `evaluation.mp4` 는 gitignore, 배포 때 녹화(내 컴퓨터에서는 `record_evaluation.py`) |
 | `demo/sound/` | 소리 합성(`synth.py`)과 AI 음성 생성(`voice.py`). 나레이션 대본은 `demo/video/narration.py`, `demo/player/narration.py`. 대본을 고치면 그 파일을 실행(`pip install supertonic`)한 뒤 다시 빌드 |
 | `scripts/check-leftovers.sh [--all-regions]` | 정리 후 잔여 리소스 0 확인 (`Project=codyssey-b3-1` 태그 잔여 포함) |
 
